@@ -1,0 +1,97 @@
+import { SUPABASE_URL, SUPABASE_CHAVE_PUBLICA } from '../config.js';
+
+export const configurado = Boolean(SUPABASE_URL && SUPABASE_CHAVE_PUBLICA);
+
+const criar = (auth) => window.supabase.createClient(SUPABASE_URL, SUPABASE_CHAVE_PUBLICA, { auth });
+
+const sb = configurado ? criar({ detectSessionInUrl: false }) : null;
+
+export class SessaoExpirada extends Error {}
+
+const MENSAGENS = {
+  invalid_credentials: 'E-mail ou senha incorretos.',
+  email_not_confirmed: 'Este e-mail ainda não foi confirmado. Fale com o administrador.',
+  user_banned: 'Este usuário está bloqueado. Fale com o administrador.',
+  otp_expired: 'Código incorreto ou vencido. Confira ou peça um novo.',
+  over_email_send_rate_limit: 'Muitos códigos pedidos em pouco tempo. Aguarde e tente de novo.',
+  over_request_rate_limit: 'Muitas tentativas em pouco tempo. Aguarde e tente de novo.',
+};
+
+export function mensagem(erro) {
+  if (erro instanceof SessaoExpirada) return 'Sua sessão terminou. Entre novamente.';
+  if (MENSAGENS[erro?.code]) return MENSAGENS[erro.code];
+  const texto = erro?.message ?? '';
+  if (texto.includes('QUESTIONARIO_CONCLUIDO')) return 'Este questionário já foi concluído por outra pessoa. Recarregue a página.';
+  if (texto.includes('SENHA_NAO_VALIDADA')) return 'O tempo para informar o código acabou. Entre com a senha novamente.';
+  if (/fetch|network/i.test(texto)) return 'Sem conexão com o servidor. Verifique a internet.';
+  console.error(erro);
+  return 'Não foi possível concluir a operação. Tente novamente.';
+}
+
+async function ok(consulta) {
+  const { data, error } = await consulta;
+  if (error) throw error;
+  return data;
+}
+
+// --- Login -----------------------------------------------------------------
+
+// Etapa 1: confere a senha num cliente à parte, que não guarda sessão no
+// navegador, e registra no banco que ela foi validada. Depois envia o código.
+export async function entrarComSenha(email, password) {
+  const temporario = criar({ persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'etapa-senha' });
+  await ok(temporario.auth.signInWithPassword({ email, password }));
+  try {
+    await ok(temporario.rpc('registrar_senha'));
+  } finally {
+    await temporario.auth.signOut({ scope: 'local' });
+  }
+  await enviarCodigo(email);
+}
+
+export const enviarCodigo = (email) =>
+  ok(sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } }));
+
+// Etapa 2: o código abre a sessão definitiva, que o banco então libera.
+export async function confirmarCodigo(email, token) {
+  await ok(sb.auth.verifyOtp({ email, token, type: 'email' }));
+  try {
+    await ok(sb.rpc('confirmar_codigo'));
+  } catch (e) {
+    await sair();
+    throw e;
+  }
+}
+
+export async function usuarioAtual() {
+  const { session } = await ok(sb.auth.getSession());
+  if (!session) return null;
+  if (!(await ok(sb.rpc('sessao_valida')))) {
+    await sair();
+    return null;
+  }
+  return session.user;
+}
+
+export const sair = () => sb.auth.signOut({ scope: 'local' });
+
+// --- Dados -----------------------------------------------------------------
+
+export const listarClientes = () =>
+  ok(sb.from('cliente').select('*, questionario(*)').order('dt_cliente', { ascending: false }).order('id_cliente', { ascending: false }));
+
+export const buscarCliente = (id) =>
+  ok(sb.from('cliente').select('*, questionario(*)').eq('id_cliente', id).maybeSingle());
+
+export const cadastrarCliente = (dados) =>
+  ok(sb.from('cliente').insert(dados).select('id_cliente').single());
+
+// Com a sessão vencida o banco não devolve erro: apenas não altera nenhuma
+// linha. Sem esta checagem a tela diria "salvo" sem ter salvado.
+async function atualizar(tabela, id, dados) {
+  const linhas = await ok(sb.from(tabela).update(dados).eq('id_cliente', id).select('id_cliente'));
+  if (!linhas.length) throw new SessaoExpirada();
+}
+
+export const editarCliente = (id, dados) => atualizar('cliente', id, dados);
+export const salvarRespostas = (id, dados) => atualizar('questionario', id, dados);

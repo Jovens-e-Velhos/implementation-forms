@@ -1,0 +1,77 @@
+# Mapeamento de Implementação
+
+Cadastro de clientes e questionário de implementação (33 perguntas). O site é
+HTML, CSS e JavaScript puros, sem etapa de build. Login e banco ficam no Supabase.
+
+## Publicação
+
+### 1. Banco
+
+1. Crie um projeto em <https://supabase.com/dashboard>.
+2. Em **SQL Editor**, cole o conteúdo de `supabase/schema.sql` e execute uma vez.
+
+### 2. E-mail do código
+
+O e-mail padrão do Supabase só entrega para membros da organização e está
+limitado a 2 mensagens por hora. Para a equipe usar, é preciso um SMTP próprio.
+
+1. Em **Authentication > Emails > SMTP Settings**, informe o SMTP da empresa
+   (peça ao TI) ou de um serviço de envio.
+2. Em **Authentication > Emails > Templates**, abra **Magic Link** e troque o
+   conteúdo pelo abaixo. Sem `{{ .Token }}` o e-mail chega com um link, não com
+   o código.
+
+   Assunto: `Seu código de acesso`
+
+   ```html
+   <h2>Mapeamento de Implementação</h2>
+   <p>Seu código de acesso é:</p>
+   <p style="font-size:28px;letter-spacing:4px"><strong>{{ .Token }}</strong></p>
+   <p>Se você não tentou entrar, ignore este e-mail e avise o administrador.</p>
+   ```
+
+3. Em **Authentication > Rate Limits**, ajuste o limite de e-mails por hora ao
+   tamanho da equipe. Cada login envia um e-mail.
+
+### 3. Usuários
+
+1. Nas configurações de **Authentication**, desligue o cadastro aberto
+   (*Allow new users to sign up*).
+2. Em **Authentication > Users > Add user**, crie cada pessoa com e-mail e senha
+   e marque *Auto Confirm User*.
+
+Todo usuário vê e edita **todos** os clientes. Não crie acesso para pessoas do
+cliente sem antes restringir as regras do banco.
+
+### 4. Conexão
+
+Preencha `public/config.js` com a URL do projeto e a chave **publishable**
+(ou *anon*). Nunca use a chave *secret* ou *service_role*.
+
+### 5. Site
+
+Entre na sua conta em <https://vercel.com/drop> e arraste a pasta
+`mapeamento-implementacao` inteira (não só `public`, pois o `vercel.json` contém
+as regras de segurança). Para publicar a cada alteração, conecte um repositório
+Git ao projeto. O plano Hobby do Vercel é só para uso não comercial; para uso
+na empresa, considere o Pro.
+
+## Como funciona
+
+- **Login:** senha e, depois, código por e-mail. O banco só libera os dados para
+  sessões que passaram pelas duas etapas. A sessão vale 7 dias.
+- **Preenchimento:** cada resposta é salva sozinha. Ao voltar, o questionário
+  abre na primeira seção incompleta.
+- **Conclusão:** exige as 33 respostas (observações são opcionais) e bloqueia a
+  edição até alguém clicar em **Reabrir para edição**.
+- **Datas de fim:** calculadas pelo banco, início + 42 e + 84 dias.
+- **Exclusão:** não existe na tela. Exclua a linha em `cliente` no painel do
+  Supabase; o questionário vai junto.
+
+## Alterar perguntas
+
+Edite `public/js/perguntas.js`. Uma pergunta nova também precisa da coluna:
+
+```sql
+alter table public.questionario add column p34_exemplo text, add column p34_obs text;
+```
