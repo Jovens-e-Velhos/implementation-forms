@@ -7,21 +7,27 @@ const criar = (auth) => window.supabase.createClient(SUPABASE_URL, SUPABASE_CHAV
 const sb = configurado ? criar({ detectSessionInUrl: false }) : null;
 
 export class SessaoExpirada extends Error {}
+export class SemPermissao extends Error {}
 
 const MENSAGENS = {
   invalid_credentials: 'E-mail ou senha incorretos.',
   email_not_confirmed: 'Este e-mail ainda não foi confirmado. Fale com o administrador.',
   user_banned: 'Este usuário está bloqueado. Fale com o administrador.',
   otp_expired: 'Código incorreto ou vencido. Confira ou peça um novo.',
+  same_password: 'A nova senha precisa ser diferente da atual.',
+  weak_password: 'Senha fraca. Use uma mais longa, misturando letras, números e símbolos.',
+  42501: 'Seu perfil não permite esta alteração.',
   over_email_send_rate_limit: 'Muitos códigos pedidos em pouco tempo. Aguarde e tente de novo.',
   over_request_rate_limit: 'Muitas tentativas em pouco tempo. Aguarde e tente de novo.',
 };
 
 export function mensagem(erro) {
   if (erro instanceof SessaoExpirada) return 'Sua sessão terminou. Entre novamente.';
+  if (erro instanceof SemPermissao) return MENSAGENS[42501];
   if (MENSAGENS[erro?.code]) return MENSAGENS[erro.code];
   const texto = erro?.message ?? '';
   if (texto.includes('QUESTIONARIO_CONCLUIDO')) return 'Este questionário já foi concluído por outra pessoa. Recarregue a página.';
+  if (texto.includes('ULTIMO_ADMINISTRADOR')) return 'Este é o único administrador. Defina outro antes de mudar este perfil.';
   if (texto.includes('SENHA_NAO_VALIDADA')) return 'O tempo para informar o código acabou. Entre com a senha novamente.';
   if (/fetch|network/i.test(texto)) return 'Sem conexão com o servidor. Verifique a internet.';
   console.error(erro);
@@ -63,6 +69,25 @@ export async function confirmarCodigo(email, token) {
   }
 }
 
+export const pedirNovaSenha = (email) => ok(sb.auth.resetPasswordForEmail(email));
+
+// Devolve a função que troca a senha. O código só pode ser usado uma vez, então
+// se a senha for recusada (fraca, repetida) a próxima tentativa não o reenvia.
+export function trocaDeSenha(email) {
+  const temporario = criar({ persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'troca-senha' });
+  let verificado = false;
+  return async (token, password) => {
+    if (!verificado) {
+      await ok(temporario.auth.verifyOtp({ email, token, type: 'recovery' }));
+      verificado = true;
+    }
+    await ok(temporario.auth.updateUser({ password }));
+    // Encerra também as sessões abertas em outros aparelhos.
+    await temporario.auth.signOut({ scope: 'global' });
+  };
+}
+
+// O registro em public.usuario de quem está logado, com `admin` já resolvido.
 export async function usuarioAtual() {
   const { session } = await ok(sb.auth.getSession());
   if (!session) return null;
@@ -70,7 +95,8 @@ export async function usuarioAtual() {
     await sair();
     return null;
   }
-  return session.user;
+  const usuario = await ok(sb.from('usuario').select('*').eq('id_usuario', session.user.id).single());
+  return { ...usuario, admin: usuario.perfil_usuario === 'administrador' };
 }
 
 export const sair = () => sb.auth.signOut({ scope: 'local' });
@@ -86,12 +112,18 @@ export const buscarCliente = (id) =>
 export const cadastrarCliente = (dados) =>
   ok(sb.from('cliente').insert(dados).select('id_cliente').single());
 
-// Com a sessão vencida o banco não devolve erro: apenas não altera nenhuma
-// linha. Sem esta checagem a tela diria "salvo" sem ter salvado.
-async function atualizar(tabela, id, dados) {
-  const linhas = await ok(sb.from(tabela).update(dados).eq('id_cliente', id).select('id_cliente'));
-  if (!linhas.length) throw new SessaoExpirada();
+export const listarUsuarios = () => ok(sb.from('usuario').select('*').order('nm_usuario'));
+
+export const buscarUsuario = (id) => ok(sb.from('usuario').select('*').eq('id_usuario', id).maybeSingle());
+
+// Sem permissão ou com a sessão vencida o banco não devolve erro: apenas não
+// altera nenhuma linha. Sem esta checagem a tela diria "salvo" sem ter salvado.
+async function atualizar(tabela, chave, id, dados) {
+  const linhas = await ok(sb.from(tabela).update(dados).eq(chave, id).select(chave));
+  if (linhas.length) return;
+  throw (await ok(sb.rpc('sessao_valida'))) ? new SemPermissao() : new SessaoExpirada();
 }
 
-export const editarCliente = (id, dados) => atualizar('cliente', id, dados);
-export const salvarRespostas = (id, dados) => atualizar('questionario', id, dados);
+export const editarCliente = (id, dados) => atualizar('cliente', 'id_cliente', id, dados);
+export const salvarRespostas = (id, dados) => atualizar('questionario', 'id_cliente', id, dados);
+export const editarUsuario = (id, dados) => atualizar('usuario', 'id_usuario', id, dados);

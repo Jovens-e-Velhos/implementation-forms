@@ -4,12 +4,13 @@ import * as db from './db.js';
 
 const ATRASO_SALVAR = 800;
 
-export async function telaQuestionario(id) {
+export async function telaQuestionario(id, admin) {
   const cliente = await db.buscarCliente(id);
   if (!cliente) return h('p', { class: 'vazio' }, 'Cliente não encontrado.');
 
   const r = cliente.questionario;
   const concluido = () => Boolean(r.dt_conclusao);
+  const somenteLeitura = () => !admin || concluido();
 
   // Retoma na primeira seção que ainda tem pergunta em aberto.
   let secao = Math.max(0, SECOES.findIndex((s) => contar(s.perguntas, r) < s.perguntas.length));
@@ -104,8 +105,8 @@ export async function telaQuestionario(id) {
         el.classList.toggle('respondida', respondida(p, r));
         dispensa.hidden = !fora;
         corpo.hidden = fora;
-        corpo.disabled = concluido();
-        limpar.hidden = concluido() || fora || p.tipo === 'texto' || !respondida(p, r);
+        corpo.disabled = somenteLeitura();
+        limpar.hidden = somenteLeitura() || fora || p.tipo === 'texto' || !respondida(p, r);
       },
     };
   }
@@ -135,7 +136,7 @@ export async function telaQuestionario(id) {
     faixa.hidden = !concluido();
     if (concluido()) {
       faixa.replaceChildren(h('span', {}, `Questionário concluído em ${formatarMomento(r.dt_conclusao)}.`),
-        h('button', { type: 'button', class: 'botao secundario', onclick: reabrir }, 'Reabrir para edição'));
+        admin ? h('button', { type: 'button', class: 'botao secundario', onclick: reabrir }, 'Reabrir para edição') : '');
     }
   }
 
@@ -149,8 +150,8 @@ export async function telaQuestionario(id) {
       h('div', { class: 'acoes' },
         secao > 0 && h('button', { type: 'button', class: 'botao secundario', onclick: () => irPara(secao - 1) }, 'Anterior'),
         !ultima && h('button', { type: 'button', class: 'botao', onclick: () => irPara(secao + 1) }, 'Próxima seção'),
-        ultima && !concluido() && h('button', { type: 'button', class: 'botao', onclick: concluir }, 'Concluir questionário'),
-        h('a', { class: 'botao secundario direita', href: '#/clientes' }, concluido() ? 'Voltar aos clientes' : 'Salvar e sair')));
+        ultima && !somenteLeitura() && h('button', { type: 'button', class: 'botao', onclick: concluir }, 'Concluir questionário'),
+        h('a', { class: 'botao secundario direita', href: '#/clientes' }, somenteLeitura() ? 'Voltar aos clientes' : 'Salvar e sair')));
     sincronizar();
   }
 

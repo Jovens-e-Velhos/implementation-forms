@@ -1,20 +1,27 @@
 import { h, avisar } from './ui.js';
 import * as db from './db.js';
+import { logo } from './logo.js';
 import { telaLogin } from './login.js';
 import { telaLista, telaCadastro } from './clientes.js';
 import { telaQuestionario } from './questionario.js';
+import { telaUsuarios, telaUsuario, PERFIS } from './usuarios.js';
 
 const raiz = document.getElementById('app');
 let conteudo = null; // <main> da área logada; nulo na tela de login
+let cabecalho = null;
 let telaAtual = null;
 let hashAtual = '';
 let navegacao = 0;
 
+// `admin: true` marca telas exclusivas do administrador. Isto só organiza a
+// navegação: quem impede a alteração é o banco (supabase/perfis.sql).
 const ROTAS = [
-  [/^#\/clientes$/, () => telaLista(), 'clientes'],
-  [/^#\/novo$/, () => telaCadastro(), 'novo'],
-  [/^#\/cliente\/(\d+)$/, (id) => telaQuestionario(id), 'clientes'],
-  [/^#\/cliente\/(\d+)\/editar$/, (id) => telaCadastro(id), 'clientes'],
+  { re: /^#\/clientes$/, menu: 'clientes', criar: (eu) => telaLista(eu.admin) },
+  { re: /^#\/novo$/, menu: 'novo', admin: true, criar: () => telaCadastro() },
+  { re: /^#\/cliente\/(\d+)$/, menu: 'clientes', criar: (eu, id) => telaQuestionario(id, eu.admin) },
+  { re: /^#\/cliente\/(\d+)\/editar$/, menu: 'clientes', admin: true, criar: (eu, id) => telaCadastro(id) },
+  { re: /^#\/usuarios$/, menu: 'usuarios', admin: true, criar: (eu) => telaUsuarios(eu) },
+  { re: /^#\/usuario\/([0-9a-f-]{36})$/, menu: 'usuarios', admin: true, criar: (eu, id) => telaUsuario(id, eu) },
 ];
 
 async function iniciar() {
@@ -25,8 +32,7 @@ async function iniciar() {
     return;
   }
   try {
-    const usuario = await db.usuarioAtual();
-    if (usuario) await mostrarSistema(usuario);
+    if (await db.usuarioAtual()) await mostrarSistema();
     else mostrarLogin();
   } catch (e) {
     raiz.replaceChildren(h('main', { class: 'login' }, h('div', { class: 'login-caixa' },
@@ -42,18 +48,25 @@ function mostrarLogin() {
   raiz.querySelector('input').focus();
 }
 
-async function mostrarSistema(usuario) {
+async function mostrarSistema() {
   conteudo = h('main', { class: 'pagina' });
-  raiz.replaceChildren(
-    h('header', { class: 'topo' },
-      h('a', { class: 'marca', href: '#/clientes' }, 'Mapeamento de Implementação'),
-      h('nav', { 'aria-label': 'Menu principal' },
-        h('a', { href: '#/clientes', 'data-menu': 'clientes' }, 'Clientes'),
-        h('a', { href: '#/novo', 'data-menu': 'novo' }, 'Cadastrar cliente')),
-      h('span', { class: 'usuario' }, usuario.email),
-      h('button', { type: 'button', class: 'link', onclick: encerrar }, 'Sair')),
-    conteudo);
+  cabecalho = h('header', { class: 'topo' });
+  raiz.replaceChildren(cabecalho, conteudo);
   await navegar();
+}
+
+// Refeito a cada tela, para acompanhar mudanças de nome e de perfil.
+function desenharCabecalho(eu, menuAtual) {
+  const item = (menu, href, rotulo) => h('a', { href, 'aria-current': menu === menuAtual && 'page' }, rotulo);
+  cabecalho.replaceChildren(
+    logo(),
+    h('a', { class: 'marca', href: '#/clientes' }, 'Mapeamento de Implementação'),
+    h('nav', { 'aria-label': 'Menu principal' },
+      item('clientes', '#/clientes', 'Clientes'),
+      eu.admin ? item('novo', '#/novo', 'Cadastrar cliente') : '',
+      eu.admin ? item('usuarios', '#/usuarios', 'Usuários') : ''),
+    h('span', { class: 'usuario', title: eu.email_usuario }, eu.nm_usuario, h('small', {}, PERFIS[eu.perfil_usuario].nome)),
+    h('button', { type: 'button', class: 'link', onclick: encerrar }, 'Sair'));
 }
 
 async function encerrar() {
@@ -71,7 +84,7 @@ async function podeSair() {
 
 async function navegar() {
   if (!conteudo) return;
-  const rota = ROTAS.find(([re]) => re.test(location.hash));
+  const rota = ROTAS.find(({ re }) => re.test(location.hash));
   if (!rota) {
     location.replace('#/clientes');
     return;
@@ -86,21 +99,25 @@ async function navegar() {
 
   telaAtual = null;
   hashAtual = destino;
-  const [re, criar, menu] = rota;
-  document.querySelectorAll('[data-menu]').forEach((a) => {
-    if (a.dataset.menu === menu) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
-  });
   conteudo.replaceChildren(h('p', { class: 'carregando' }, 'Carregando…'));
 
   let tela;
   try {
     // Com a sessão vencida o banco devolveria uma lista vazia, sem erro.
-    if (!(await db.usuarioAtual())) {
+    const eu = await db.usuarioAtual();
+    if (vez !== navegacao) return;
+    if (!eu) {
       mostrarLogin();
       avisar('Sua sessão terminou. Entre novamente.', true);
       return;
     }
-    tela = await criar(...destino.match(re).slice(1));
+    desenharCabecalho(eu, rota.menu);
+    if (rota.admin && !eu.admin) {
+      avisar('Seu perfil não permite acessar essa tela.', true);
+      location.replace('#/clientes');
+      return;
+    }
+    tela = await rota.criar(eu, ...destino.match(rota.re).slice(1));
   } catch (e) {
     avisar(db.mensagem(e), true);
     tela = h('div', { class: 'vazio' }, h('p', {}, db.mensagem(e)),

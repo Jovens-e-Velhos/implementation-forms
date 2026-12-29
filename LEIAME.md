@@ -9,6 +9,8 @@ HTML, CSS e JavaScript puros, sem etapa de build. Login e banco ficam no Supabas
 
 1. Crie um projeto em <https://supabase.com/dashboard>.
 2. Em **SQL Editor**, cole o conteúdo de `supabase/schema.sql` e execute uma vez.
+3. Faça o mesmo com `supabase/perfis.sql`, que cria os usuários e perfis. Se o
+   `schema.sql` já tinha sido executado antes, rode só este.
 
 ### 2. E-mail do código
 
@@ -24,14 +26,26 @@ limitado a 2 mensagens por hora. Para a equipe usar, é preciso um SMTP próprio
    Assunto: `Seu código de acesso`
 
    ```html
-   <h2>Mapeamento de Implementação</h2>
-   <p>Seu código de acesso é:</p>
-   <p style="font-size:28px;letter-spacing:4px"><strong>{{ .Token }}</strong></p>
-   <p>Se você não tentou entrar, ignore este e-mail e avise o administrador.</p>
+   <h2 style="font-family:Arial,sans-serif;color:#002664">Mapeamento de Implementação</h2>
+   <p style="font-family:Arial,sans-serif">Seu código de acesso é:</p>
+   <p style="font-family:Arial,sans-serif;color:#002664;font-size:28px;letter-spacing:4px"><strong>{{ .Token }}</strong></p>
+   <p style="font-family:Arial,sans-serif">Se você não tentou entrar, ignore este e-mail e avise o administrador.</p>
    ```
 
-3. Em **Authentication > Rate Limits**, ajuste o limite de e-mails por hora ao
-   tamanho da equipe. Cada login envia um e-mail.
+3. Na mesma tela, abra **Reset Password** (usado pelo "Esqueci a senha") e faça
+   a mesma troca.
+
+   Assunto: `Código para criar uma nova senha`
+
+   ```html
+   <h2 style="font-family:Arial,sans-serif;color:#002664">Mapeamento de Implementação</h2>
+   <p style="font-family:Arial,sans-serif">Seu código para criar uma nova senha é:</p>
+   <p style="font-family:Arial,sans-serif;color:#002664;font-size:28px;letter-spacing:4px"><strong>{{ .Token }}</strong></p>
+   <p style="font-family:Arial,sans-serif">Se você não pediu a troca, ignore este e-mail. Sua senha continua a mesma.</p>
+   ```
+
+4. Em **Authentication > Rate Limits**, ajuste o limite de e-mails por hora ao
+   tamanho da equipe. Cada login e cada troca de senha enviam um e-mail.
 
 ### 3. Usuários
 
@@ -40,8 +54,25 @@ limitado a 2 mensagens por hora. Para a equipe usar, é preciso um SMTP próprio
 2. Em **Authentication > Users > Add user**, crie cada pessoa com e-mail e senha
    e marque *Auto Confirm User*.
 
-Todo usuário vê e edita **todos** os clientes. Não crie acesso para pessoas do
+3. Toda conta começa como **Visualizador**. Defina o primeiro administrador no
+   **SQL Editor**, trocando o e-mail:
+
+   ```sql
+   update public.usuario set perfil_usuario = 'administrador'
+   where email_usuario = 'voce@empresa.com';
+   ```
+
+   Os próximos são definidos no próprio sistema, no menu **Usuários**.
+
+| Perfil | Vê clientes e questionários | Cadastra e edita | Gerencia usuários |
+|---|---|---|---|
+| Administrador | Sim | Sim | Sim |
+| Visualizador | Sim | Não | Não |
+
+Os dois perfis veem **todos** os clientes. Não crie acesso para pessoas do
 cliente sem antes restringir as regras do banco.
+
+Para retirar o acesso de alguém, exclua a conta em **Authentication > Users**.
 
 ### 4. Conexão
 
@@ -60,6 +91,8 @@ na empresa, considere o Pro.
 
 - **Login:** senha e, depois, código por e-mail. O banco só libera os dados para
   sessões que passaram pelas duas etapas. A sessão vale 7 dias.
+- **Esqueci a senha:** a própria pessoa cria uma nova senha com um código enviado
+  ao e-mail cadastrado. Depois, entra normalmente.
 - **Preenchimento:** cada resposta é salva sozinha. Ao voltar, o questionário
   abre na primeira seção incompleta.
 - **Conclusão:** exige as 33 respostas (observações são opcionais) e bloqueia a
