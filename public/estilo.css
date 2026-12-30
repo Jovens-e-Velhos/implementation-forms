@@ -201,7 +201,7 @@ legend { padding: 0; margin-bottom: .4rem; font-weight: 700; font-size: .95rem; 
 .opcao.perfil:has(:checked) small { color: var(--texto); }
 input:disabled { background: var(--cinza) !important; }
 
-/* Questionário */
+/* Questionários */
 .cabecalho-cliente { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.75rem; }
 .cabecalho-cliente > div:first-child { flex: 1 1 420px; }
 .cabecalho-cliente h1 { margin-bottom: .35rem; }
