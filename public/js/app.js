@@ -6,7 +6,10 @@ import { telaLista, telaCadastro } from './clientes.js';
 import { telaQuestionario } from './questionario.js';
 import { telaUsuarios, telaUsuario, PERFIS } from './usuarios.js';
 
+const NOVA_CONTA = '#/nova-conta'; // link do e-mail de convite
 const raiz = document.getElementById('app');
+// A animação está no index.html, para aparecer antes de os scripts carregarem.
+const carregando = raiz.querySelector('.carregando').cloneNode(true);
 let conteudo = null; // <main> da área logada; nulo na tela de login
 let cabecalho = null;
 let telaAtual = null;
@@ -33,7 +36,7 @@ async function iniciar() {
     return;
   }
   try {
-    if (await db.usuarioAtual()) await mostrarSistema();
+    if (location.hash !== NOVA_CONTA && await db.usuarioAtual()) await mostrarSistema();
     else mostrarLogin();
   } catch (e) {
     raiz.replaceChildren(h('main', { class: 'login' }, h('div', { class: 'login-caixa' },
@@ -45,7 +48,7 @@ async function iniciar() {
 function mostrarLogin() {
   conteudo = null;
   telaAtual = null;
-  raiz.replaceChildren(telaLogin(iniciar));
+  raiz.replaceChildren(telaLogin(iniciar, location.hash === NOVA_CONTA));
   raiz.querySelector('input').focus();
 }
 
@@ -100,7 +103,7 @@ async function navegar() {
 
   telaAtual = null;
   hashAtual = destino;
-  conteudo.replaceChildren(h('p', { class: 'carregando' }, 'Carregando…'));
+  conteudo.replaceChildren(carregando.cloneNode(true));
 
   let tela;
   try {
@@ -130,7 +133,7 @@ async function navegar() {
   window.scrollTo(0, 0);
 }
 
-window.addEventListener('hashchange', navegar);
+window.addEventListener('hashchange', () => (location.hash === NOVA_CONTA ? location.reload() : navegar()));
 window.addEventListener('beforeunload', (ev) => {
   if (telaAtual?.temPendencia?.()) ev.preventDefault();
 });

@@ -44,8 +44,22 @@ limitado a 2 mensagens por hora. Para a equipe usar, é preciso um SMTP próprio
    <p style="font-family:Arial,sans-serif">Se você não pediu a troca, ignore este e-mail. Sua senha continua a mesma.</p>
    ```
 
-4. Em **Authentication > Rate Limits**, ajuste o limite de e-mails por hora ao
-   tamanho da equipe. Cada login e cada troca de senha enviam um e-mail.
+4. Abra **Invite user** (convite enviado ao criar um usuário) e faça o mesmo:
+
+   Assunto: `Crie sua senha de acesso`
+
+   ```html
+   <h2 style="font-family:Arial,sans-serif;color:#002664">Mapeamento de Implementação</h2>
+   <p style="font-family:Arial,sans-serif">Uma conta foi criada para você. Para começar, crie sua senha usando este código:</p>
+   <p style="font-family:Arial,sans-serif;color:#002664;font-size:28px;letter-spacing:4px"><strong>{{ .Token }}</strong></p>
+   <p style="font-family:Arial,sans-serif"><a href="{{ .SiteURL }}/#/nova-conta">Criar minha senha</a></p>
+   <p style="font-family:Arial,sans-serif">Se o código vencer, abra a mesma página e clique em "O código venceu".</p>
+   ```
+
+   Em **Authentication > URL Configuration**, ponha em **Site URL** o endereço
+   do site no Vercel, sem barra no final. É para lá que o link do convite leva.
+5. Em **Authentication > Rate Limits**, ajuste o limite de e-mails por hora ao
+   tamanho da equipe. Cada login, convite e troca de senha envia um e-mail.
 
 ### 3. Usuários
 
@@ -68,8 +82,8 @@ limitado a 2 mensagens por hora. Para a equipe usar, é preciso um SMTP próprio
    pelo de `supabase/functions/criar-usuario/index.ts` e clique em **Deploy
    function**. Não é preciso informar nenhuma chave: o Supabase a fornece.
 4. A partir daí, o administrador cria as pessoas no próprio sistema, em
-   **Usuários > Novo usuário**. Ninguém define a senha por elas: no primeiro
-   acesso, cada uma clica em **Esqueci a senha** e cria a sua.
+   **Usuários > Novo usuário**, e escolhe entre enviar o convite por e-mail (a
+   pessoa cria a própria senha) ou definir a senha na hora.
 
 | Perfil | Vê clientes e questionários | Cadastra e edita | Gerencia usuários |
 |---|---|---|---|

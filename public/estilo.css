@@ -79,7 +79,16 @@ button:disabled { opacity: .6; cursor: default; }
 .campo small { display: block; margin-top: .3rem; }
 .erro-form { color: var(--laranja); font-weight: 700; }
 .erro-form:empty { display: none; }
-.carregando, .vazio { padding: 2rem 0; }
+.vazio { padding: 2rem 0; }
+
+/* Carregamento: a lupa cresce e diminui, o símbolo da DSV cresce e sobe, e repete. */
+.carregando { display: grid; justify-items: center; align-content: center; min-height: 60vh; color: var(--suave); }
+.carregando svg { width: 130px; height: 130px; overflow: visible; }
+.carregando g { transform-box: fill-box; transform-origin: center; animation: 3.2s ease-in-out infinite; }
+.carregando .lupa { fill: none; stroke: var(--dsv); stroke-width: 7; stroke-linecap: round; animation-name: lupa; }
+.carregando .simbolo { fill: var(--dsv); opacity: 0; animation-name: simbolo; }
+@keyframes lupa { 0% { transform: scale(.4); opacity: 0; } 10% { transform: scale(.7); opacity: 1; } 28% { transform: scale(1.2); opacity: 1; } 42% { transform: scale(.6); opacity: 1; } 48%, 100% { transform: scale(.4); opacity: 0; } }
+@keyframes simbolo { 0%, 46% { transform: scale(.4); opacity: 0; } 56% { transform: scale(.7); opacity: 1; } 76% { transform: scale(1.1); opacity: 1; } 92% { transform: translateY(-34px) scale(1.1); opacity: 1; } 100% { transform: translateY(-46px) scale(1.1); opacity: 0; } }
 .tabela .vazio { padding: 2rem .8rem; }
 
 /* Login */
@@ -90,7 +99,11 @@ button:disabled { opacity: .6; cursor: default; }
 .login-caixa form { display: grid; gap: 1rem; margin-top: 1.5rem; }
 .login-acoes { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; font-size: .95rem; }
 .sucesso { margin-top: 1rem; padding: .6rem .8rem; background: var(--verde-claro); }
-.codigo { font-size: 1.4rem; letter-spacing: .3em; font-variant-numeric: tabular-nums; }
+.campo > .codigo { position: relative; margin: 0; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.codigo input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: text; }
+.caixas { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 3rem); gap: .5rem; }
+.caixas span { display: grid; place-items: center; height: 3rem; border: 1px solid var(--borda); border-radius: 2px; }
+.codigo:focus-within .atual { border-color: var(--azul); outline: 2px solid var(--azul-medio); }
 
 .regras { margin: .5rem 0 0; padding: 0; list-style: none; font-size: .85rem; color: var(--suave); }
 .regras li::before { content: "○"; display: inline-block; width: 1.4em; }
@@ -144,7 +157,7 @@ button:disabled { opacity: .6; cursor: default; }
   .pausa { left: .75rem; bottom: .75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .vitrine * { animation: none !important; }
+  .vitrine *, .carregando * { animation: none !important; }
   .pausa { display: none; }
 }
 

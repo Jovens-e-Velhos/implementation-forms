@@ -1,24 +1,18 @@
 import { h, campo } from './ui.js';
 import * as db from './db.js';
 import { vitrine } from './vitrine.js';
+import { campoNovaSenha } from './senha.js';
 
 const ESPERA_REENVIO = 60; // o Supabase recusa um novo código antes disso
+const DIGITOS_CODIGO = 6; // quadradinhos mostrados; aumentam se o código for maior
 
-// As mesmas exigências precisam estar ligadas no Supabase, que é quem de fato
-// recusa a senha (LEIAME, etapa 3). A lista de símbolos é a que ele aceita.
-const REGRAS_SENHA = [
-  ['8 caracteres ou mais', /.{8}/],
-  ['Uma letra maiúscula', /[A-Z]/],
-  ['Uma letra minúscula', /[a-z]/],
-  ['Um número', /[0-9]/],
-  ['Um caractere especial (ex.: ! @ # $ %)', /[!@#$%^&*()_+\-=[\]{};'\\:"|<>?,./`~]/],
-];
-
-export function telaLogin(aoEntrar) {
+// `convidado`: abre direto na criação da primeira senha (link do convite).
+export function telaLogin(aoEntrar, convidado) {
   const painel = h('div', { class: 'login-painel' });
   // O formulário vem antes no HTML para ser o primeiro na navegação por teclado.
   const caixa = h('main', { class: 'login com-vitrine' }, painel, vitrine());
-  mostrarSenha();
+  if (convidado) mostrarNovaSenha('', 'invite');
+  else mostrarSenha();
   return caixa;
 
   function montar(titulo, texto, ...conteudo) {
@@ -51,11 +45,26 @@ export function telaLogin(aoEntrar) {
     return h('input', { type: 'email', required: true, autocomplete: 'username', value: valor });
   }
 
+  // Um único campo, invisível, por cima dos quadradinhos: assim colar o código,
+  // o preenchimento automático e o leitor de tela continuam funcionando.
   function campoCodigo() {
-    return h('input', {
-      class: 'codigo', inputMode: 'numeric', autocomplete: 'one-time-code',
-      required: true, pattern: '\\s*[0-9]{6,10}\\s*', title: 'Somente os números do código recebido',
+    const caixas = h('span', { class: 'caixas', 'aria-hidden': 'true' });
+    const input = h('input', {
+      inputMode: 'numeric', autocomplete: 'one-time-code',
+      required: true, pattern: '[0-9]{6,10}', title: 'Digite todos os números do código recebido',
     });
+    const desenhar = () => {
+      const valor = input.value.replace(/\D/g, '').slice(0, 10);
+      if (valor !== input.value) input.value = valor;
+      const total = Math.max(DIGITOS_CODIGO, valor.length);
+      const atual = Math.min(valor.length, total - 1);
+      caixas.replaceChildren(...Array.from({ length: total }, (_, i) => h('span', { class: i === atual && 'atual' }, valor[i])));
+    };
+    const irAoFim = () => input.setSelectionRange(input.value.length, input.value.length);
+    input.addEventListener('input', desenhar);
+    input.addEventListener('click', irAoFim);
+    desenhar();
+    return { input, el: h('span', { class: 'codigo' }, caixas, input) };
   }
 
   function link(rotulo, onclick) {
@@ -112,11 +121,11 @@ export function telaLogin(aoEntrar) {
   function mostrarCodigo(email) {
     const codigo = campoCodigo();
     montar('Confirme seu e-mail', `Digite o código enviado para ${email}.`,
-      formulario([campo('Código', codigo)], 'Entrar', async () => {
-        await db.confirmarCodigo(email, codigo.value.trim());
+      formulario([campo('Código', codigo.el)], 'Entrar', async () => {
+        await db.confirmarCodigo(email, codigo.input.value);
         await aoEntrar();
       }, acoesCodigo(() => db.enviarCodigo(email), link('Usar outro e-mail', () => mostrarSenha(email)))));
-    codigo.focus();
+    codigo.input.focus();
   }
 
   // --- Esqueci a senha -------------------------------------------------------
@@ -133,31 +142,43 @@ export function telaLogin(aoEntrar) {
     email.select();
   }
 
-  function mostrarNovaSenha(email) {
+  // tipo 'recovery': código do "Esqueci a senha", com o e-mail já informado.
+  // tipo 'invite': código do convite; a pessoa ainda vai informar o e-mail.
+  function mostrarNovaSenha(emailInicial, tipo = 'recovery') {
+    const convite = tipo === 'invite';
+    const email = campoEmail(emailInicial);
     const codigo = campoCodigo();
-    const nova = h('input', { type: 'password', required: true, autocomplete: 'new-password', 'aria-describedby': 'regras-senha' });
-    const regras = REGRAS_SENHA.map(([texto, re]) => ({ texto, re, el: h('li', {}, texto) }));
+    const nova = campoNovaSenha(convite ? 'Senha' : 'Nova senha');
     const repetir = h('input', { type: 'password', required: true, autocomplete: 'new-password' });
-    const conferir = () => {
-      const faltam = regras.filter(({ re, el }) => !el.classList.toggle('ok', re.test(nova.value)));
-      nova.setCustomValidity(faltam.length ? `Falta na senha: ${faltam.map((r) => r.texto.toLowerCase()).join('; ')}.` : '');
-      repetir.setCustomValidity(repetir.value === nova.value ? '' : 'As senhas não são iguais.');
-    };
-    conferir();
-    nova.addEventListener('input', conferir);
+    const conferir = () => repetir.setCustomValidity(repetir.value === nova.input.value ? '' : 'As senhas não são iguais.');
+    nova.input.addEventListener('input', conferir);
     repetir.addEventListener('input', conferir);
-    const trocar = db.trocaDeSenha(email);
+    let trocar, emailDaTroca;
+
+    const extras = convite
+      ? h('div', { class: 'login-acoes' },
+        link('O código venceu', () => mostrarEsqueci(email.value.trim())),
+        link('Já tenho senha', () => mostrarSenha(email.value.trim())))
+      : acoesCodigo(() => db.pedirNovaSenha(emailInicial), link('Voltar ao login', () => mostrarSenha(emailInicial)));
 
     // Não revela se o e-mail tem ou não cadastro.
-    montar('Criar nova senha', `Se ${email} tiver cadastro, o código chegará em instantes.`,
+    montar(convite ? 'Crie sua senha' : 'Criar nova senha',
+      convite ? 'Informe o e-mail em que recebeu o convite e o código que está nele.' : `Se ${emailInicial} tiver cadastro, o código chegará em instantes.`,
       formulario([
-        campo('Código', codigo),
-        h('div', {}, campo('Nova senha', nova), h('ul', { class: 'regras', id: 'regras-senha' }, regras.map((r) => r.el))),
-        campo('Repita a nova senha', repetir),
-      ], 'Salvar nova senha', async () => {
-        await trocar(codigo.value.trim(), nova.value);
-        mostrarSenha(email, 'Senha alterada. Entre com a nova senha.');
-      }, acoesCodigo(() => db.pedirNovaSenha(email), link('Voltar ao login', () => mostrarSenha(email)))));
-    codigo.focus();
+        convite && campo('E-mail', email),
+        campo('Código', codigo.el),
+        nova.el,
+        campo('Repita a senha', repetir),
+      ], convite ? 'Criar senha' : 'Salvar nova senha', async () => {
+        const endereco = email.value.trim().toLowerCase();
+        if (endereco !== emailDaTroca) {
+          trocar = db.trocaDeSenha(endereco, tipo);
+          emailDaTroca = endereco;
+        }
+        await trocar(codigo.input.value, nova.input.value);
+        if (convite) history.replaceState(null, '', location.pathname);
+        mostrarSenha(endereco, convite ? 'Senha criada. Agora entre com ela.' : 'Senha alterada. Entre com a nova senha.');
+      }, extras));
+    (convite ? email : codigo.input).focus();
   }
 }

@@ -20,6 +20,7 @@ const MENSAGENS = {
   email_exists: 'Já existe um usuário com este e-mail.',
   email_address_invalid: 'E-mail inválido. Confira se digitou certo.',
   validation_failed: 'Confira o nome e o e-mail.',
+  convite_nao_enviado: 'Não foi possível enviar o convite. Confira o e-mail ou escolha definir a senha agora.',
   NOT_FOUND: 'A criação de usuários ainda não foi publicada no Supabase (função criar-usuario).',
   over_email_send_rate_limit: 'Muitos códigos pedidos em pouco tempo. Aguarde e tente de novo.',
   over_request_rate_limit: 'Muitas tentativas em pouco tempo. Aguarde e tente de novo.',
@@ -77,12 +78,12 @@ export const pedirNovaSenha = (email) => ok(sb.auth.resetPasswordForEmail(email)
 
 // Devolve a função que troca a senha. O código só pode ser usado uma vez, então
 // se a senha for recusada (fraca, repetida) a próxima tentativa não o reenvia.
-export function trocaDeSenha(email) {
+export function trocaDeSenha(email, type = 'recovery') {
   const temporario = criar({ persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'troca-senha' });
   let verificado = false;
   return async (token, password) => {
     if (!verificado) {
-      await ok(temporario.auth.verifyOtp({ email, token, type: 'recovery' }));
+      await ok(temporario.auth.verifyOtp({ email, token, type }));
       verificado = true;
     }
     await ok(temporario.auth.updateUser({ password }));
@@ -132,7 +133,7 @@ export const editarCliente = (id, dados) => atualizar('cliente', 'id_cliente', i
 export const salvarRespostas = (id, dados) => atualizar('questionario', 'id_cliente', id, dados);
 
 // A conta é criada pela função supabase/functions/criar-usuario, que confere no
-// banco se quem pede é administrador.
+// banco se quem pede é administrador. Sem `senha`, ela envia o convite por e-mail.
 export async function criarUsuario(dados) {
   const { error } = await sb.functions.invoke('criar-usuario', { body: dados });
   if (!error) return;
