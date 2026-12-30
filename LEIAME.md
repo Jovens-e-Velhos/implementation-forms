@@ -15,8 +15,10 @@ HTML, CSS e JavaScript puros, sem etapa de build. Login e banco ficam no Supabas
    as respostas já dadas. Em um sistema em uso, execute-o e publique o site logo
    em seguida: o que for respondido entre um e outro não passa para o novo formato.
 
-5. Execute também `supabase/excluir-clientes.sql`, que permite ao administrador
-   excluir clientes.
+5. Execute também `supabase/excluir-clientes.sql`, que permite excluir clientes.
+6. O `supabase/manager.sql`, que cria o perfil Manager e a exclusão de usuários,
+   fica para depois da primeira conta (seção 3). Troque nele o e-mail indicado
+   pelo de quem será o administrador.
 
 ### 2. E-mail do código
 
@@ -87,19 +89,26 @@ limitado a 2 mensagens por hora. Para a equipe usar, é preciso um SMTP próprio
    new function > Via Editor**, use o nome `criar-usuario`, substitua o código
    pelo de `supabase/functions/criar-usuario/index.ts` e clique em **Deploy
    function**. Não é preciso informar nenhuma chave: o Supabase a fornece.
-4. A partir daí, o administrador cria as pessoas no próprio sistema, em
-   **Usuários > Novo usuário**, e escolhe entre enviar o convite por e-mail (a
+4. Execute o `supabase/manager.sql` (seção 1, item 6).
+5. A partir daí, administradores e managers criam as pessoas no próprio sistema, em
+   **Usuários > Novo usuário**, e escolhem entre enviar o convite por e-mail (a
    pessoa cria a própria senha) ou definir a senha na hora.
 
 | Perfil | Vê clientes e questionários | Cadastra, edita, exclui e personaliza perguntas | Gerencia usuários |
 |---|---|---|---|
 | Administrador | Sim | Sim | Sim |
+| Manager | Sim | Sim | Sim, exceto administradores |
 | Visualizador | Sim | Não | Não |
 
-Os dois perfis veem **todos** os clientes. Não crie acesso para pessoas do
+- Só um administrador define outro administrador ou altera a conta dele.
+- Administradores e managers excluem managers e visualizadores. Conta de
+  administrador não pode ser excluída pelo site, e ninguém exclui a própria.
+- Excluir uma conta não apaga clientes nem respostas.
+
+Os três perfis veem **todos** os clientes. Não crie acesso para pessoas do
 cliente sem antes restringir as regras do banco.
 
-Para retirar o acesso de alguém, exclua a conta em **Authentication > Users**.
+Para retirar o acesso de alguém, use **Usuários > Excluir**.
 
 ### 4. Conexão
 
@@ -126,13 +135,13 @@ na empresa, considere o Pro.
 - **Conclusão:** exige todas as respostas (observações são opcionais) e bloqueia a
   edição até alguém clicar em **Reabrir para edição**.
 - **Datas de fim:** calculadas pelo banco, início + 42 e + 84 dias.
-- **Exclusão:** só o administrador, em **Clientes > Excluir**, digitando o nome do
-  cliente. Apaga também as respostas e as perguntas específicas, sem volta.
+- **Exclusão de clientes:** administrador ou manager, em **Clientes > Excluir**,
+  digitando o nome do cliente. Apaga também as respostas e as perguntas específicas, sem volta.
 
 ## Alterar perguntas
 
 Todos os clientes começam com o mesmo modelo padrão de 33 perguntas. No
-questionário de um cliente, o administrador usa **Personalizar perguntas** para
+questionário de um cliente, administradores e managers usam **Personalizar perguntas** para
 criar, editar, reordenar ou ocultar perguntas **só daquele cliente**:
 
 - O modelo padrão e os outros clientes não mudam. O banco recusa qualquer

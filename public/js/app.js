@@ -18,20 +18,20 @@ let telaAtual = null;
 let hashAtual = '';
 let navegacao = 0;
 
-// `admin: true` marca telas exclusivas do administrador. Isto só organiza a
-// navegação: quem impede a alteração é o banco (supabase/perfis.sql).
+// `gerencia: true` marca telas exclusivas de quem gerencia. Isto só organiza a
+// navegação: quem impede a alteração é o banco (pasta supabase).
 const ROTAS = [
-  { re: /^#\/clientes$/, menu: 'clientes', criar: (eu) => telaLista(eu.admin) },
-  { re: /^#\/novo$/, menu: 'novo', admin: true, criar: () => telaCadastro() },
-  { re: /^#\/cliente\/(\d+)$/, menu: 'clientes', criar: (eu, id) => telaQuestionario(id, eu.admin) },
-  { re: /^#\/cliente\/(\d+)\/editar$/, menu: 'clientes', admin: true, criar: (eu, id) => telaCadastro(id) },
-  { re: /^#\/cliente\/(\d+)\/excluir$/, menu: 'clientes', admin: true, criar: (eu, id) => telaExcluir(id) },
-  { re: /^#\/cliente\/(\d+)\/perguntas$/, menu: 'clientes', admin: true, criar: (eu, id) => telaPerguntas(id) },
-  { re: /^#\/cliente\/(\d+)\/pergunta\/nova$/, menu: 'clientes', admin: true, criar: (eu, id) => telaPergunta(id) },
-  { re: /^#\/cliente\/(\d+)\/pergunta\/(\d+)$/, menu: 'clientes', admin: true, criar: (eu, id, chave) => telaPergunta(id, Number(chave)) },
-  { re: /^#\/usuarios$/, menu: 'usuarios', admin: true, criar: (eu) => telaUsuarios(eu) },
-  { re: /^#\/usuario\/novo$/, menu: 'usuarios', admin: true, criar: (eu) => telaUsuario(null, eu) },
-  { re: /^#\/usuario\/([0-9a-f-]{36})$/, menu: 'usuarios', admin: true, criar: (eu, id) => telaUsuario(id, eu) },
+  { re: /^#\/clientes$/, menu: 'clientes', criar: (eu) => telaLista(eu.gerencia) },
+  { re: /^#\/novo$/, menu: 'novo', gerencia: true, criar: () => telaCadastro() },
+  { re: /^#\/cliente\/(\d+)$/, menu: 'clientes', criar: (eu, id) => telaQuestionario(id, eu.gerencia) },
+  { re: /^#\/cliente\/(\d+)\/editar$/, menu: 'clientes', gerencia: true, criar: (eu, id) => telaCadastro(id) },
+  { re: /^#\/cliente\/(\d+)\/excluir$/, menu: 'clientes', gerencia: true, criar: (eu, id) => telaExcluir(id) },
+  { re: /^#\/cliente\/(\d+)\/perguntas$/, menu: 'clientes', gerencia: true, criar: (eu, id) => telaPerguntas(id) },
+  { re: /^#\/cliente\/(\d+)\/pergunta\/nova$/, menu: 'clientes', gerencia: true, criar: (eu, id) => telaPergunta(id) },
+  { re: /^#\/cliente\/(\d+)\/pergunta\/(\d+)$/, menu: 'clientes', gerencia: true, criar: (eu, id, chave) => telaPergunta(id, Number(chave)) },
+  { re: /^#\/usuarios$/, menu: 'usuarios', gerencia: true, criar: (eu) => telaUsuarios(eu) },
+  { re: /^#\/usuario\/novo$/, menu: 'usuarios', gerencia: true, criar: (eu) => telaUsuario(null, eu) },
+  { re: /^#\/usuario\/([0-9a-f-]{36})$/, menu: 'usuarios', gerencia: true, criar: (eu, id) => telaUsuario(id, eu) },
 ];
 
 async function iniciar() {
@@ -73,9 +73,8 @@ function desenharCabecalho(eu, menuAtual) {
     h('a', { class: 'marca', href: '#/clientes' }, 'Mapeamento de Implementação'),
     h('nav', { 'aria-label': 'Menu principal' },
       item('clientes', '#/clientes', 'Clientes'),
-      eu.admin ? item('novo', '#/novo', 'Cadastrar cliente') : '',
-
-      eu.admin ? item('usuarios', '#/usuarios', 'Usuários') : ''),
+      eu.gerencia ? item('novo', '#/novo', 'Cadastrar cliente') : '',
+      eu.gerencia ? item('usuarios', '#/usuarios', 'Usuários') : ''),
     h('div', { class: 'conta' },
       h('span', { class: 'usuario', title: eu.email_usuario }, avatar(eu.perfil_usuario),
         h('span', {}, h('strong', {}, eu.nm_usuario), h('small', {}, PERFIS[eu.perfil_usuario].nome))),
@@ -125,7 +124,7 @@ async function navegar() {
       return;
     }
     desenharCabecalho(eu, rota.menu);
-    if (rota.admin && !eu.admin) {
+    if (rota.gerencia && !eu.gerencia) {
       avisar('Seu perfil não permite acessar essa tela.', true);
       location.replace('#/clientes');
       return;

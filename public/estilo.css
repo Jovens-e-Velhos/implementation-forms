@@ -176,7 +176,7 @@ button:disabled { opacity: .6; cursor: default; }
 .usuario strong { color: var(--preto); }
 .usuario small { display: block; }
 
-/* Avatar do perfil: as luzes do robô piscam em sequência e um brilho percorre o visor. */
+/* Avatar do perfil: as luzes do robô piscam em sequência e um brilho percorre o visor e os óculos. */
 .avatar { flex: none; display: block; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; }
 .avatar svg { display: block; width: 100%; height: 100%; transition: transform .3s; }
 .usuario .avatar { box-shadow: 0 0 0 2px var(--branco), 0 0 0 4px var(--azul-medio); }
@@ -220,7 +220,8 @@ th { font-size: .85rem; font-weight: 700; color: var(--branco); background: var(
 .selo { display: inline-block; padding: .1rem .5rem; font-size: .85rem; white-space: nowrap; background: var(--linha); border-radius: 2px; }
 .selo.ok { background: var(--verde-claro); }
 .selo.andamento { background: var(--amarelo-claro); }
-.selo.admin { color: var(--branco); background: var(--dsv); }
+.selo.administrador { color: var(--branco); background: var(--dsv); }
+.selo.manager { color: var(--dsv); background: var(--azul-claro); }
 .nota { margin-top: 1rem; font-size: .9rem; }
 .progresso { display: inline-flex; align-items: center; gap: .6rem; }
 .barra { width: 64px; height: 6px; background: var(--linha); }
@@ -243,7 +244,7 @@ input:disabled { background: var(--cinza) !important; }
 
 /* Sem espaço para tudo em uma linha, o menu e a conta têm prioridade. */
 @media (max-width: 1180px) {
-  .links { flex-direction: column; gap: .2rem; }
+  .links { flex-direction: column; align-items: flex-start; gap: .2rem; }
   .topo .marca { display: none; }
 }
 

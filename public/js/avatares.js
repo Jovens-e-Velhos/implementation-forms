@@ -3,9 +3,18 @@ import { h } from './ui.js';
 // Desenhos próprios, um por perfil, só com os azuis da marca e branco. As luzes
 // se movem pelo estilo.css (.luz e .varredura).
 const DESENHOS = {
-  // Robô com luzes na testa.
+  // Gorila de óculos.
   administrador: `
     <rect width="64" height="64" fill="#002664"/>
+    <path d="M32 16C36 11 45 10 50 15C55 21 53 29 49 35C51 41 53 47 49 51C44 56 20 56 15 51C11 47 13 41 15 35C11 29 9 21 14 15C19 10 28 11 32 16Z" fill="#fff"/>
+    <path d="M28.5 26.5H35.5" stroke="#002664" stroke-width="2.6"/>
+    <g fill="#BCDBEC" stroke="#002664" stroke-width="2.6"><rect x="16.5" y="22" width="12" height="9" rx="2"/><rect x="35.5" y="22" width="12" height="9" rx="2"/></g>
+    <path class="varredura" d="M18 26.5H27M37 26.5H46" pathLength="1" fill="none" stroke="#4B87E0" stroke-width="6"/>
+    <path d="M28 36.5L30 39M36 36.5L34 39" stroke="#4B87E0" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M22 47Q32 44 42 47" fill="none" stroke="#002664" stroke-width="2.6" stroke-linecap="round"/>`,
+  // Robô com luzes na testa.
+  manager: `
+    <rect width="64" height="64" fill="#0A34A1"/>
     <path d="M12 27V39M52 27V39" stroke="#4B87E0" stroke-width="5" stroke-linecap="round"/>
     <path d="M32 11C44 11 50 19 50 30C50 42 43 54 32 54C21 54 14 42 14 30C14 19 20 11 32 11Z" fill="#fff"/>
     <g><circle class="luz" cx="24" cy="21" r="2.4"/><circle class="luz" cx="32" cy="21" r="2.4"/><circle class="luz" cx="40" cy="21" r="2.4"/><circle class="luz" cx="28" cy="28" r="2.4"/><circle class="luz" cx="36" cy="28" r="2.4"/></g>

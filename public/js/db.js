@@ -9,7 +9,7 @@ const sb = configurado ? criar({ detectSessionInUrl: false }) : null;
 export class SessaoExpirada extends Error {}
 export class SemPermissao extends Error {}
 
-const FALTA_SQL = 'Falta atualizar o banco. Execute o arquivo supabase/perguntas.sql no Supabase.';
+const FALTA_SQL = 'Falta atualizar o banco. Execute no Supabase os arquivos da pasta supabase que ainda não foram executados.';
 const MENSAGENS = {
   invalid_credentials: 'E-mail ou senha incorretos.',
   email_not_confirmed: 'Este e-mail ainda não foi confirmado. Fale com o administrador.',
@@ -23,6 +23,7 @@ const MENSAGENS = {
   validation_failed: 'Confira o nome e o e-mail.',
   convite_nao_enviado: 'Não foi possível enviar o convite. Confira o e-mail ou escolha definir a senha agora.',
   PGRST200: FALTA_SQL,
+  PGRST202: FALTA_SQL,
   PGRST205: FALTA_SQL,
   NOT_FOUND: 'A criação de usuários ainda não foi publicada no Supabase (função criar-usuario).',
   over_email_send_rate_limit: 'Muitos códigos pedidos em pouco tempo. Aguarde e tente de novo.',
@@ -36,6 +37,9 @@ export function mensagem(erro) {
   const texto = erro?.message ?? '';
   if (texto.includes('QUESTIONARIO_CONCLUIDO')) return 'Este questionário já foi concluído por outra pessoa. Recarregue a página.';
   if (texto.includes('ULTIMO_ADMINISTRADOR')) return 'Este é o único administrador. Defina outro antes de mudar este perfil.';
+  if (texto.includes('EXCLUIR_ADMINISTRADOR')) return 'Contas de administrador não podem ser excluídas.';
+  if (texto.includes('EXCLUIR_PROPRIA_CONTA')) return 'Você não pode excluir a própria conta.';
+  if (texto.includes('USUARIO_NAO_ENCONTRADO')) return 'Esta conta já foi excluída.';
   if (texto.includes('SENHA_NAO_VALIDADA')) return 'O tempo para informar o código acabou. Entre com a senha novamente.';
   if (/fetch|network|failed to send/i.test(texto)) return 'Sem conexão com o servidor. Verifique a internet.';
   console.error(erro);
@@ -95,7 +99,8 @@ export function trocaDeSenha(email, type = 'recovery') {
   };
 }
 
-// O registro em public.usuario de quem está logado, com `admin` já resolvido.
+// O registro em public.usuario de quem está logado. `gerencia` vale para manager
+// e administrador; `admin`, só para administrador.
 export async function usuarioAtual() {
   const { session } = await ok(sb.auth.getSession());
   if (!session) return null;
@@ -104,7 +109,7 @@ export async function usuarioAtual() {
     return null;
   }
   const usuario = await ok(sb.from('usuario').select('*').eq('id_usuario', session.user.id).single());
-  return { ...usuario, admin: usuario.perfil_usuario === 'administrador' };
+  return { ...usuario, gerencia: usuario.perfil_usuario !== 'visualizador', admin: usuario.perfil_usuario === 'administrador' };
 }
 
 export const sair = () => sb.auth.signOut({ scope: 'local' });
@@ -154,7 +159,7 @@ export const trocarOrdem = (cliente, a, b) => ok(sb.rpc('trocar_ordem', { client
 export const voltarAoPadrao = (id) => excluir('pergunta', 'id_pergunta', id);
 
 // A conta é criada pela função supabase/functions/criar-usuario, que confere no
-// banco se quem pede é administrador. Sem `senha`, ela envia o convite por e-mail.
+// banco se quem pede tem permissão. Sem `senha`, ela envia o convite por e-mail.
 export async function criarUsuario(dados) {
   const { error } = await sb.functions.invoke('criar-usuario', { body: dados });
   if (!error) return;
@@ -164,3 +169,4 @@ export async function criarUsuario(dados) {
 }
 
 export const editarUsuario = (id, dados) => atualizar('usuario', 'id_usuario', id, dados);
+export const excluirUsuario = (id) => ok(sb.rpc('excluir_usuario', { id }));

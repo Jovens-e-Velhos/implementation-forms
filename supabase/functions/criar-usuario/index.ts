@@ -9,7 +9,7 @@ const CORS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-retry-count, traceparent, tracestate, baggage',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
-const PERFIS = ['administrador', 'visualizador'];
+const PERFIS = ['administrador', 'manager', 'visualizador'];
 const SENHA_FORTE = [/^.{8,72}$/, /[A-Z]/, /[a-z]/, /[0-9]/, /[!@#$%^&*()_+\-=[\]{};'\\:"|<>?,./`~]/];
 const SEM_SESSAO = { auth: { persistSession: false, autoRefreshToken: false } };
 
@@ -24,15 +24,17 @@ async function criarUsuario(req) {
   const url = Deno.env.get('SUPABASE_URL');
 
   // Age com a sessão de quem chamou: o banco confirma a senha, o código do
-  // e-mail e o perfil de administrador antes de qualquer coisa ser criada.
+  // e-mail e o perfil antes de qualquer coisa ser criada.
   const chamador = createClient(url, req.headers.get('apikey') ?? '', {
     ...SEM_SESSAO,
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
   });
-  const { data: admin, error: erroPerfil } = await chamador.rpc('eh_administrador');
-  if (erroPerfil || admin !== true) return responder({ code: '42501' }, 403);
-
   const corpo = await req.json().catch(() => null);
+  // Só um administrador cria outro administrador.
+  const exigido = corpo?.perfil_usuario === 'administrador' ? 'eh_administrador' : 'pode_gerenciar';
+  const { data: permitido, error: erroPerfil } = await chamador.rpc(exigido);
+  if (erroPerfil || permitido !== true) return responder({ code: '42501' }, 403);
+
   const nome = String(corpo?.nm_usuario ?? '').trim();
   const email = String(corpo?.email_usuario ?? '').trim().toLowerCase();
   const perfil = corpo?.perfil_usuario;

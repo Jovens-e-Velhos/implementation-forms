@@ -4,17 +4,17 @@ import * as db from './db.js';
 
 const ATRASO_SALVAR = 800;
 
-export async function telaQuestionario(id, admin) {
+export async function telaQuestionario(id, gerencia) {
   const dados = await carregarCliente(id);
   if (!dados) return h('p', { class: 'vazio' }, 'Cliente não encontrado.');
   const { cliente } = dados;
   const { secoes, perguntas } = montarFormulario(dados.linhas);
   const personalizar = h('a', { class: 'botao secundario', href: `#/cliente/${id}/perguntas` }, 'Personalizar perguntas');
-  if (!perguntas.length) return h('div', { class: 'vazio' }, h('p', {}, 'Todas as perguntas deste cliente estão ocultas.'), admin && personalizar);
+  if (!perguntas.length) return h('div', { class: 'vazio' }, h('p', {}, 'Todas as perguntas deste cliente estão ocultas.'), gerencia && personalizar);
 
   const { respostas: r, ...situacao } = cliente.questionario;
   const concluido = () => Boolean(situacao.dt_conclusao);
-  const somenteLeitura = () => !admin || concluido();
+  const somenteLeitura = () => !gerencia || concluido();
 
   // Retoma na primeira seção que ainda tem pergunta em aberto.
   let secao = Math.max(0, secoes.findIndex((s) => contar(s.perguntas, r) < s.perguntas.length));
@@ -146,7 +146,7 @@ export async function telaQuestionario(id, admin) {
     faixa.hidden = !concluido();
     if (concluido()) {
       faixa.replaceChildren(h('span', {}, `Questionário concluído em ${formatarMomento(situacao.dt_conclusao)}.`),
-        admin ? h('button', { type: 'button', class: 'botao secundario', onclick: reabrir }, 'Reabrir para edição') : '');
+        gerencia ? h('button', { type: 'button', class: 'botao secundario', onclick: reabrir }, 'Reabrir para edição') : '');
     }
   }
 

@@ -11,16 +11,16 @@ const CLASSE = { 'Concluído': 'ok', 'Em preenchimento': 'andamento', 'Não inic
 
 const semAcento = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export async function telaLista(admin) {
+export async function telaLista(gerencia) {
   const [clientes, padrao] = await Promise.all([db.listarClientes(), db.listarModelo()]);
   const topo = h('div', { class: 'titulo-pagina' },
     h('h1', {}, 'Clientes'),
-    admin && h('a', { class: 'botao', href: '#/novo' }, 'Cadastrar cliente'));
+    gerencia && h('a', { class: 'botao', href: '#/novo' }, 'Cadastrar cliente'));
 
   if (!clientes.length) {
     return h('section', {}, topo, h('div', { class: 'vazio' },
       h('p', {}, 'Nenhum cliente cadastrado ainda.'),
-      admin && h('p', { class: 'suave' }, 'Cadastre o primeiro para começar o mapeamento.')));
+      gerencia && h('p', { class: 'suave' }, 'Cadastre o primeiro para começar o mapeamento.')));
   }
 
   const busca = h('input', { type: 'search', placeholder: 'Buscar por cliente, filial ou responsável', 'aria-label': 'Buscar', oninput: filtrar });
@@ -45,7 +45,7 @@ export async function telaLista(admin) {
         h('td', { class: 'num' }, formatarData(c.dtfimmax_cliente)),
         h('td', {}, progresso(contar(perguntas, c.questionario.respostas), perguntas.length)),
         h('td', {}, h('span', { class: `selo ${CLASSE[s]}` }, s)),
-        admin && h('td', {}, h('span', { class: 'links' },
+        gerencia && h('td', {}, h('span', { class: 'links' },
           h('a', { href: `#/cliente/${c.id_cliente}/editar`, 'aria-label': `Editar cadastro de ${c.nm_cliente}` }, 'Editar'),
           h('a', { href: `#/cliente/${c.id_cliente}/excluir`, 'aria-label': `Excluir ${c.nm_cliente}` }, 'Excluir')))),
     };
@@ -62,7 +62,7 @@ export async function telaLista(admin) {
   return h('section', {}, topo,
     h('div', { class: 'filtros' }, busca, filtro),
     h('div', { class: 'tabela' }, h('table', {},
-      h('thead', {}, h('tr', {}, ['Cliente', 'Filial', 'Responsável', 'Início', 'Fim mín.', 'Fim máx.', 'Respostas', 'Situação', ...(admin ? [''] : [])].map((t) => h('th', { scope: 'col' }, t)))),
+      h('thead', {}, h('tr', {}, ['Cliente', 'Filial', 'Responsável', 'Início', 'Fim mín.', 'Fim máx.', 'Respostas', 'Situação', ...(gerencia ? [''] : [])].map((t) => h('th', { scope: 'col' }, t)))),
       corpo), nenhum));
 }
 
