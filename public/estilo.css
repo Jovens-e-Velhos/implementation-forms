@@ -69,6 +69,7 @@ textarea { resize: vertical; display: block; }
   cursor: pointer;
 }
 .botao:hover { background: var(--dsv); border-color: var(--dsv); }
+.botao.perigo { background: var(--laranja); border-color: var(--laranja); }
 .botao.secundario { color: var(--azul); background: var(--branco); }
 .botao.secundario:hover { background: var(--cinza); }
 button:disabled { opacity: .6; cursor: default; }
@@ -203,6 +204,7 @@ button:disabled { opacity: .6; cursor: default; }
 .titulo-pagina { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
 .acoes { display: flex; flex-wrap: wrap; gap: .75rem; }
 .direita { margin-left: auto; }
+.links { display: flex; gap: .9rem; }
 
 /* Lista */
 .filtros { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
@@ -241,6 +243,7 @@ input:disabled { background: var(--cinza) !important; }
 
 /* Sem espaço para tudo em uma linha, o menu e a conta têm prioridade. */
 @media (max-width: 1180px) {
+  .links { flex-direction: column; gap: .2rem; }
   .topo .marca { display: none; }
 }
 

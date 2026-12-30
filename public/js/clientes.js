@@ -1,4 +1,4 @@
-import { h, campo, progresso, formatarData, somarSemanas } from './ui.js';
+import { h, avisar, campo, progresso, formatarData, somarSemanas } from './ui.js';
 import { linhasDoCliente, montarFormulario, contar } from './perguntas.js';
 import * as db from './db.js';
 
@@ -45,7 +45,9 @@ export async function telaLista(admin) {
         h('td', { class: 'num' }, formatarData(c.dtfimmax_cliente)),
         h('td', {}, progresso(contar(perguntas, c.questionario.respostas), perguntas.length)),
         h('td', {}, h('span', { class: `selo ${CLASSE[s]}` }, s)),
-        admin && h('td', {}, h('a', { href: `#/cliente/${c.id_cliente}/editar`, 'aria-label': `Editar cadastro de ${c.nm_cliente}` }, 'Editar'))),
+        admin && h('td', {}, h('span', { class: 'links' },
+          h('a', { href: `#/cliente/${c.id_cliente}/editar`, 'aria-label': `Editar cadastro de ${c.nm_cliente}` }, 'Editar'),
+          h('a', { href: `#/cliente/${c.id_cliente}/excluir`, 'aria-label': `Excluir ${c.nm_cliente}` }, 'Excluir')))),
     };
   });
 
@@ -123,4 +125,44 @@ export async function telaCadastro(id) {
         h('div', {}, h('dt', {}, 'Data de fim (máx. prevista)'), h('dd', {}, fimMax), h('small', {}, 'Início + 12 semanas'))),
       erro,
       h('div', { class: 'acoes' }, salvar, h('a', { class: 'botao secundario', href: '#/clientes' }, 'Cancelar'))));
+}
+
+// A exclusão é definitiva, por isso a pessoa precisa digitar o nome do cliente.
+export async function telaExcluir(id) {
+  const [cliente, padrao] = await Promise.all([db.buscarCliente(id), db.listarModelo()]);
+  if (!cliente) return h('p', { class: 'vazio' }, 'Cliente não encontrado.');
+
+  const { perguntas } = montarFormulario(linhasDoCliente(padrao, cliente));
+  const normal = (s) => semAcento(s).trim().replace(/\s+/g, ' ');
+  const confere = () => normal(nome.value) === normal(cliente.nm_cliente);
+  const nome = h('input', { autocomplete: 'off', oninput: () => { botao.disabled = !confere(); } });
+  const erro = h('p', { class: 'erro-form', role: 'alert' });
+  const botao = h('button', { class: 'botao perigo', type: 'submit', disabled: true }, 'Excluir definitivamente');
+
+  async function enviar(ev) {
+    ev.preventDefault();
+    if (!confere()) return;
+    erro.textContent = '';
+    botao.disabled = true;
+    try {
+      await db.excluirCliente(id);
+      avisar(`${cliente.nm_cliente} foi excluído.`);
+      location.hash = '#/clientes';
+    } catch (e) {
+      erro.textContent = db.mensagem(e);
+      botao.disabled = false;
+    }
+  }
+
+  return h('section', { class: 'estreita' },
+    h('div', { class: 'titulo-pagina' }, h('h1', {}, 'Excluir cliente')),
+    h('form', { class: 'painel', onsubmit: enviar },
+      h('div', {},
+        h('p', {}, h('strong', {}, cliente.nm_cliente)),
+        h('p', { class: 'suave' }, `${cliente.fl_cliente} · ${cliente.resp_cliente} · Início ${formatarData(cliente.dt_cliente)}`),
+        h('p', { class: 'suave' }, `${situacao(cliente)} · ${contar(perguntas, cliente.questionario.respostas)} de ${perguntas.length} respostas`)),
+      h('p', { class: 'destaque' }, 'O cadastro, todas as respostas e as perguntas específicas deste cliente serão apagados. Não é possível desfazer.'),
+      campo(`Para confirmar, digite o nome do cliente: ${cliente.nm_cliente}`, nome),
+      erro,
+      h('div', { class: 'acoes' }, botao, h('a', { class: 'botao secundario', href: '#/clientes' }, 'Cancelar'))));
 }

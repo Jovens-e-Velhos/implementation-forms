@@ -15,6 +15,9 @@ HTML, CSS e JavaScript puros, sem etapa de build. Login e banco ficam no Supabas
    as respostas já dadas. Em um sistema em uso, execute-o e publique o site logo
    em seguida: o que for respondido entre um e outro não passa para o novo formato.
 
+5. Execute também `supabase/excluir-clientes.sql`, que permite ao administrador
+   excluir clientes.
+
 ### 2. E-mail do código
 
 O e-mail padrão do Supabase só entrega para membros da organização e está
@@ -88,7 +91,7 @@ limitado a 2 mensagens por hora. Para a equipe usar, é preciso um SMTP próprio
    **Usuários > Novo usuário**, e escolhe entre enviar o convite por e-mail (a
    pessoa cria a própria senha) ou definir a senha na hora.
 
-| Perfil | Vê clientes e questionários | Cadastra, edita e personaliza perguntas | Gerencia usuários |
+| Perfil | Vê clientes e questionários | Cadastra, edita, exclui e personaliza perguntas | Gerencia usuários |
 |---|---|---|---|
 | Administrador | Sim | Sim | Sim |
 | Visualizador | Sim | Não | Não |
@@ -123,8 +126,8 @@ na empresa, considere o Pro.
 - **Conclusão:** exige todas as respostas (observações são opcionais) e bloqueia a
   edição até alguém clicar em **Reabrir para edição**.
 - **Datas de fim:** calculadas pelo banco, início + 42 e + 84 dias.
-- **Exclusão:** não existe na tela. Exclua a linha em `cliente` no painel do
-  Supabase; o questionário vai junto.
+- **Exclusão:** só o administrador, em **Clientes > Excluir**, digitando o nome do
+  cliente. Apaga também as respostas e as perguntas específicas, sem volta.
 
 ## Alterar perguntas
 

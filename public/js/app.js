@@ -2,7 +2,7 @@ import { h, avisar } from './ui.js';
 import * as db from './db.js';
 import { logo } from './logo.js';
 import { telaLogin } from './login.js';
-import { telaLista, telaCadastro } from './clientes.js';
+import { telaLista, telaCadastro, telaExcluir } from './clientes.js';
 import { telaQuestionario } from './questionario.js';
 import { telaPerguntas, telaPergunta } from './formulario.js';
 import { telaUsuarios, telaUsuario, PERFIS } from './usuarios.js';
@@ -25,6 +25,7 @@ const ROTAS = [
   { re: /^#\/novo$/, menu: 'novo', admin: true, criar: () => telaCadastro() },
   { re: /^#\/cliente\/(\d+)$/, menu: 'clientes', criar: (eu, id) => telaQuestionario(id, eu.admin) },
   { re: /^#\/cliente\/(\d+)\/editar$/, menu: 'clientes', admin: true, criar: (eu, id) => telaCadastro(id) },
+  { re: /^#\/cliente\/(\d+)\/excluir$/, menu: 'clientes', admin: true, criar: (eu, id) => telaExcluir(id) },
   { re: /^#\/cliente\/(\d+)\/perguntas$/, menu: 'clientes', admin: true, criar: (eu, id) => telaPerguntas(id) },
   { re: /^#\/cliente\/(\d+)\/pergunta\/nova$/, menu: 'clientes', admin: true, criar: (eu, id) => telaPergunta(id) },
   { re: /^#\/cliente\/(\d+)\/pergunta\/(\d+)$/, menu: 'clientes', admin: true, criar: (eu, id, chave) => telaPergunta(id, Number(chave)) },

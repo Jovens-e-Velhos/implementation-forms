@@ -132,6 +132,14 @@ async function atualizar(tabela, chave, id, dados) {
   throw (await ok(sb.rpc('sessao_valida'))) ? new SemPermissao() : new SessaoExpirada();
 }
 
+async function excluir(tabela, chave, id) {
+  const linhas = await ok(sb.from(tabela).delete().eq(chave, id).select(chave));
+  if (linhas.length) return;
+  throw (await ok(sb.rpc('sessao_valida'))) ? new SemPermissao() : new SessaoExpirada();
+}
+
+// O banco exclui junto o questionário e as perguntas específicas do cliente.
+export const excluirCliente = (id) => excluir('cliente', 'id_cliente', id);
 export const editarCliente = (id, dados) => atualizar('cliente', 'id_cliente', id, dados);
 
 // Envia só as respostas alteradas; o banco junta com as que já existem.
@@ -143,10 +151,7 @@ export const listarModelo = () => ok(sb.from('pergunta').select('*').is('id_clie
 export const criarPergunta = (dados) => ok(sb.from('pergunta').insert(dados));
 export const editarPergunta = (id, dados) => atualizar('pergunta', 'id_pergunta', id, dados);
 export const trocarOrdem = (cliente, a, b) => ok(sb.rpc('trocar_ordem', { cliente, a, b }));
-export async function voltarAoPadrao(id) {
-  const linhas = await ok(sb.from('pergunta').delete().eq('id_pergunta', id).select('id_pergunta'));
-  if (!linhas.length) throw (await ok(sb.rpc('sessao_valida'))) ? new SemPermissao() : new SessaoExpirada();
-}
+export const voltarAoPadrao = (id) => excluir('pergunta', 'id_pergunta', id);
 
 // A conta é criada pela função supabase/functions/criar-usuario, que confere no
 // banco se quem pede é administrador. Sem `senha`, ela envia o convite por e-mail.
