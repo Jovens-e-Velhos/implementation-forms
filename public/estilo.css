@@ -180,17 +180,13 @@ button:disabled { opacity: .6; cursor: default; }
 .avatar svg { display: block; width: 100%; height: 100%; transition: transform .3s; }
 .usuario .avatar { box-shadow: 0 0 0 2px var(--branco), 0 0 0 4px var(--azul-medio); }
 .usuario:hover .avatar svg { transform: scale(1.12); }
-.avatar .luz { animation: luz 2.8s ease-in-out infinite; }
+.avatar .luz { fill: var(--azul-medio); animation: luz 2.8s ease-in-out infinite; }
 .avatar .luz:nth-child(2) { animation-delay: .2s; }
 .avatar .luz:nth-child(3) { animation-delay: .4s; }
 .avatar .luz:nth-child(4) { animation-delay: .6s; }
 .avatar .luz:nth-child(5) { animation-delay: .8s; }
-.avatar .luz:nth-child(6) { animation-delay: 1s; }
-.avatar .luz:nth-child(7) { animation-delay: 1.2s; }
 .avatar .varredura { stroke-dasharray: .15 1.2; stroke-dashoffset: .2; animation: varredura 2.8s ease-in-out infinite; }
-@keyframes luz { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
-.avatar g .luz { fill: var(--azul-medio); animation-name: luz-robo; }
-@keyframes luz-robo { 0%, 60%, 100% { fill: var(--azul-medio); } 25% { fill: var(--branco); } }
+@keyframes luz { 0%, 60%, 100% { fill: var(--azul-medio); } 25% { fill: var(--dsv); } }
 @keyframes varredura { 0%, 25% { stroke-dashoffset: .2; } 75%, 100% { stroke-dashoffset: -1.05; } }
 .com-avatar { display: flex; align-items: center; gap: .6rem; }
 .com-avatar .avatar { width: 32px; height: 32px; }
