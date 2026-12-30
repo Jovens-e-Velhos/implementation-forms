@@ -51,18 +51,25 @@ limitado a 2 mensagens por hora. Para a equipe usar, é preciso um SMTP próprio
 
 1. Nas configurações de **Authentication**, desligue o cadastro aberto
    (*Allow new users to sign up*).
-2. Em **Authentication > Users > Add user**, crie cada pessoa com e-mail e senha
-   e marque *Auto Confirm User*.
-
-3. Toda conta começa como **Visualizador**. Defina o primeiro administrador no
-   **SQL Editor**, trocando o e-mail:
+   Em **Sign In / Providers > Email**, ponha o tamanho mínimo da senha em 8 e
+   exija minúsculas, maiúsculas, números e símbolos. O site mostra as mesmas
+   regras, mas é o Supabase que as garante.
+2. Crie a **primeira** conta em **Authentication > Users > Add user**, com e-mail
+   e senha, e marque *Auto Confirm User*. Ela nasce como Visualizador; torne-a
+   administradora no **SQL Editor**, trocando o e-mail:
 
    ```sql
    update public.usuario set perfil_usuario = 'administrador'
    where email_usuario = 'voce@empresa.com';
    ```
 
-   Os próximos são definidos no próprio sistema, no menu **Usuários**.
+3. Publique a função que cria as demais contas: em **Edge Functions > Deploy a
+   new function > Via Editor**, use o nome `criar-usuario`, substitua o código
+   pelo de `supabase/functions/criar-usuario/index.ts` e clique em **Deploy
+   function**. Não é preciso informar nenhuma chave: o Supabase a fornece.
+4. A partir daí, o administrador cria as pessoas no próprio sistema, em
+   **Usuários > Novo usuário**. Ninguém define a senha por elas: no primeiro
+   acesso, cada uma clica em **Esqueci a senha** e cria a sua.
 
 | Perfil | Vê clientes e questionários | Cadastra e edita | Gerencia usuários |
 |---|---|---|---|
@@ -92,7 +99,8 @@ na empresa, considere o Pro.
 - **Login:** senha e, depois, código por e-mail. O banco só libera os dados para
   sessões que passaram pelas duas etapas. A sessão vale 7 dias.
 - **Esqueci a senha:** a própria pessoa cria uma nova senha com um código enviado
-  ao e-mail cadastrado. Depois, entra normalmente.
+  ao e-mail cadastrado. Depois, entra normalmente. A tela não diz se o e-mail tem
+  cadastro; se não tiver, nenhum código é enviado.
 - **Preenchimento:** cada resposta é salva sozinha. Ao voltar, o questionário
   abre na primeira seção incompleta.
 - **Conclusão:** exige as 33 respostas (observações são opcionais) e bloqueia a

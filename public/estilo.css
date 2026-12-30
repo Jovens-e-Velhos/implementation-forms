@@ -92,6 +92,11 @@ button:disabled { opacity: .6; cursor: default; }
 .sucesso { margin-top: 1rem; padding: .6rem .8rem; background: var(--verde-claro); }
 .codigo { font-size: 1.4rem; letter-spacing: .3em; font-variant-numeric: tabular-nums; }
 
+.regras { margin: .5rem 0 0; padding: 0; list-style: none; font-size: .85rem; color: var(--suave); }
+.regras li::before { content: "○"; display: inline-block; width: 1.4em; }
+.regras .ok { color: var(--verde); }
+.regras .ok::before { content: "✓"; font-weight: 700; }
+
 /* Vitrine: logo animado do login. Todas as cenas (.v) duram o mesmo ciclo,
    por isso a repetição não perde a sincronia. Sem animação, sobra o logo branco. */
 .com-vitrine { grid-template-columns: minmax(0, 1fr) minmax(380px, 460px); place-items: stretch; padding: 0; background: var(--branco); }

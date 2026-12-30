@@ -21,6 +21,7 @@ const ROTAS = [
   { re: /^#\/cliente\/(\d+)$/, menu: 'clientes', criar: (eu, id) => telaQuestionario(id, eu.admin) },
   { re: /^#\/cliente\/(\d+)\/editar$/, menu: 'clientes', admin: true, criar: (eu, id) => telaCadastro(id) },
   { re: /^#\/usuarios$/, menu: 'usuarios', admin: true, criar: (eu) => telaUsuarios(eu) },
+  { re: /^#\/usuario\/novo$/, menu: 'usuarios', admin: true, criar: (eu) => telaUsuario(null, eu) },
   { re: /^#\/usuario\/([0-9a-f-]{36})$/, menu: 'usuarios', admin: true, criar: (eu, id) => telaUsuario(id, eu) },
 ];
 

@@ -15,8 +15,12 @@ const MENSAGENS = {
   user_banned: 'Este usuário está bloqueado. Fale com o administrador.',
   otp_expired: 'Código incorreto ou vencido. Confira ou peça um novo.',
   same_password: 'A nova senha precisa ser diferente da atual.',
-  weak_password: 'Senha fraca. Use uma mais longa, misturando letras, números e símbolos.',
+  weak_password: 'Senha recusada. Use 8 caracteres ou mais, com maiúscula, minúscula, número e caractere especial.',
   42501: 'Seu perfil não permite esta alteração.',
+  email_exists: 'Já existe um usuário com este e-mail.',
+  email_address_invalid: 'E-mail inválido. Confira se digitou certo.',
+  validation_failed: 'Confira o nome e o e-mail.',
+  NOT_FOUND: 'A criação de usuários ainda não foi publicada no Supabase (função criar-usuario).',
   over_email_send_rate_limit: 'Muitos códigos pedidos em pouco tempo. Aguarde e tente de novo.',
   over_request_rate_limit: 'Muitas tentativas em pouco tempo. Aguarde e tente de novo.',
 };
@@ -29,7 +33,7 @@ export function mensagem(erro) {
   if (texto.includes('QUESTIONARIO_CONCLUIDO')) return 'Este questionário já foi concluído por outra pessoa. Recarregue a página.';
   if (texto.includes('ULTIMO_ADMINISTRADOR')) return 'Este é o único administrador. Defina outro antes de mudar este perfil.';
   if (texto.includes('SENHA_NAO_VALIDADA')) return 'O tempo para informar o código acabou. Entre com a senha novamente.';
-  if (/fetch|network/i.test(texto)) return 'Sem conexão com o servidor. Verifique a internet.';
+  if (/fetch|network|failed to send/i.test(texto)) return 'Sem conexão com o servidor. Verifique a internet.';
   console.error(erro);
   return 'Não foi possível concluir a operação. Tente novamente.';
 }
@@ -126,4 +130,15 @@ async function atualizar(tabela, chave, id, dados) {
 
 export const editarCliente = (id, dados) => atualizar('cliente', 'id_cliente', id, dados);
 export const salvarRespostas = (id, dados) => atualizar('questionario', 'id_cliente', id, dados);
+
+// A conta é criada pela função supabase/functions/criar-usuario, que confere no
+// banco se quem pede é administrador.
+export async function criarUsuario(dados) {
+  const { error } = await sb.functions.invoke('criar-usuario', { body: dados });
+  if (!error) return;
+  const detalhe = await error.context?.json?.().catch(() => null);
+  if (detalhe?.code === '42501') throw (await ok(sb.rpc('sessao_valida'))) ? new SemPermissao() : new SessaoExpirada();
+  throw detalhe?.code ? detalhe : error;
+}
+
 export const editarUsuario = (id, dados) => atualizar('usuario', 'id_usuario', id, dados);

@@ -3,7 +3,16 @@ import * as db from './db.js';
 import { vitrine } from './vitrine.js';
 
 const ESPERA_REENVIO = 60; // o Supabase recusa um novo código antes disso
-const SENHA_MINIMA = 8;
+
+// As mesmas exigências precisam estar ligadas no Supabase, que é quem de fato
+// recusa a senha (LEIAME, etapa 3). A lista de símbolos é a que ele aceita.
+const REGRAS_SENHA = [
+  ['8 caracteres ou mais', /.{8}/],
+  ['Uma letra maiúscula', /[A-Z]/],
+  ['Uma letra minúscula', /[a-z]/],
+  ['Um número', /[0-9]/],
+  ['Um caractere especial (ex.: ! @ # $ %)', /[!@#$%^&*()_+\-=[\]{};'\\:"|<>?,./`~]/],
+];
 
 export function telaLogin(aoEntrar) {
   const painel = h('div', { class: 'login-painel' });
@@ -126,9 +135,15 @@ export function telaLogin(aoEntrar) {
 
   function mostrarNovaSenha(email) {
     const codigo = campoCodigo();
-    const nova = h('input', { type: 'password', required: true, minLength: SENHA_MINIMA, autocomplete: 'new-password' });
+    const nova = h('input', { type: 'password', required: true, autocomplete: 'new-password', 'aria-describedby': 'regras-senha' });
+    const regras = REGRAS_SENHA.map(([texto, re]) => ({ texto, re, el: h('li', {}, texto) }));
     const repetir = h('input', { type: 'password', required: true, autocomplete: 'new-password' });
-    const conferir = () => repetir.setCustomValidity(repetir.value === nova.value ? '' : 'As senhas não são iguais.');
+    const conferir = () => {
+      const faltam = regras.filter(({ re, el }) => !el.classList.toggle('ok', re.test(nova.value)));
+      nova.setCustomValidity(faltam.length ? `Falta na senha: ${faltam.map((r) => r.texto.toLowerCase()).join('; ')}.` : '');
+      repetir.setCustomValidity(repetir.value === nova.value ? '' : 'As senhas não são iguais.');
+    };
+    conferir();
     nova.addEventListener('input', conferir);
     repetir.addEventListener('input', conferir);
     const trocar = db.trocaDeSenha(email);
@@ -137,7 +152,7 @@ export function telaLogin(aoEntrar) {
     montar('Criar nova senha', `Se ${email} tiver cadastro, o código chegará em instantes.`,
       formulario([
         campo('Código', codigo),
-        campo('Nova senha', nova, `Mínimo de ${SENHA_MINIMA} caracteres.`),
+        h('div', {}, campo('Nova senha', nova), h('ul', { class: 'regras', id: 'regras-senha' }, regras.map((r) => r.el))),
         campo('Repita a nova senha', repetir),
       ], 'Salvar nova senha', async () => {
         await trocar(codigo.value.trim(), nova.value);
