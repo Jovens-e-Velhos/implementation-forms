@@ -1,6 +1,6 @@
 # Mapeamento de Implementação
 
-Cadastro de clientes e questionário de implementação (33 perguntas). O site é
+Cadastro de clientes e questionário de implementação. O site é
 HTML, CSS e JavaScript puros, sem etapa de build. Login e banco ficam no Supabase.
 
 ## Publicação
@@ -11,6 +11,9 @@ HTML, CSS e JavaScript puros, sem etapa de build. Login e banco ficam no Supabas
 2. Em **SQL Editor**, cole o conteúdo de `supabase/schema.sql` e execute uma vez.
 3. Faça o mesmo com `supabase/perfis.sql`, que cria os usuários e perfis. Se o
    `schema.sql` já tinha sido executado antes, rode só este.
+4. Por fim, `supabase/perguntas.sql`, que leva as perguntas para o banco e copia
+   as respostas já dadas. Em um sistema em uso, execute-o e publique o site logo
+   em seguida: o que for respondido entre um e outro não passa para o novo formato.
 
 ### 2. E-mail do código
 
@@ -85,7 +88,7 @@ limitado a 2 mensagens por hora. Para a equipe usar, é preciso um SMTP próprio
    **Usuários > Novo usuário**, e escolhe entre enviar o convite por e-mail (a
    pessoa cria a própria senha) ou definir a senha na hora.
 
-| Perfil | Vê clientes e questionários | Cadastra e edita | Gerencia usuários |
+| Perfil | Vê clientes e questionários | Cadastra, edita e personaliza perguntas | Gerencia usuários |
 |---|---|---|---|
 | Administrador | Sim | Sim | Sim |
 | Visualizador | Sim | Não | Não |
@@ -117,7 +120,7 @@ na empresa, considere o Pro.
   cadastro; se não tiver, nenhum código é enviado.
 - **Preenchimento:** cada resposta é salva sozinha. Ao voltar, o questionário
   abre na primeira seção incompleta.
-- **Conclusão:** exige as 33 respostas (observações são opcionais) e bloqueia a
+- **Conclusão:** exige todas as respostas (observações são opcionais) e bloqueia a
   edição até alguém clicar em **Reabrir para edição**.
 - **Datas de fim:** calculadas pelo banco, início + 42 e + 84 dias.
 - **Exclusão:** não existe na tela. Exclua a linha em `cliente` no painel do
@@ -125,8 +128,28 @@ na empresa, considere o Pro.
 
 ## Alterar perguntas
 
-Edite `public/js/perguntas.js`. Uma pergunta nova também precisa da coluna:
+Todos os clientes começam com o mesmo modelo padrão de 33 perguntas. No
+questionário de um cliente, o administrador usa **Personalizar perguntas** para
+criar, editar, reordenar ou ocultar perguntas **só daquele cliente**:
+
+- O modelo padrão e os outros clientes não mudam. O banco recusa qualquer
+  alteração do modelo feita pelo site.
+- Em um questionário concluído, é preciso reabri-lo antes.
+- **Voltar ao padrão** desfaz as mudanças feitas em uma pergunta do modelo.
+- Perguntas criadas não são excluídas, só ocultadas, para não perder as respostas.
+- Uma resposta já dada é mantida, mesmo que as opções mudem. Ela aparece marcada
+  como "opção antiga".
+
+Para mudar o modelo padrão, altere no painel do Supabase as linhas da tabela
+`pergunta` com `id_cliente` vazio. Isso vale para todos os clientes, inclusive os
+já preenchidos.
+
+As respostas ficam em `questionario.respostas`. Para lê-las ou exportá-las no
+painel do Supabase, use `relatorio_respostas`, com uma linha por resposta:
 
 ```sql
-alter table public.questionario add column p34_exemplo text, add column p34_obs text;
+select * from public.relatorio_respostas;
 ```
+
+As colunas antigas do questionário (`p01_vertical` etc.) não são mais usadas e
+ficaram como cópia de segurança do dia da mudança.

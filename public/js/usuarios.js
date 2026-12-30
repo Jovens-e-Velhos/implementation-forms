@@ -1,4 +1,5 @@
-import { h, avisar, campo } from './ui.js';
+import { h, avisar, campo, escolha } from './ui.js';
+import { avatar } from './avatares.js';
 import * as db from './db.js';
 import { campoNovaSenha } from './senha.js';
 
@@ -12,17 +13,6 @@ const SENHAS = {
   manual: { nome: 'Definir a senha agora', descricao: 'Você informa a senha à pessoa. Nenhum e-mail é enviado.' },
 };
 
-// Grupo de opções em que só uma pode ser marcada.
-function escolha(titulo, name, opcoes, marcada, onchange) {
-  const inputs = Object.keys(opcoes).map((value) => h('input', { type: 'radio', name, value, checked: value === marcada, onchange }));
-  return {
-    valor: () => inputs.find((i) => i.checked).value,
-    el: h('fieldset', {}, h('legend', {}, titulo), h('div', { class: 'perfis' }, inputs.map((input) => {
-      const { nome, descricao } = opcoes[input.value];
-      return h('label', { class: 'opcao perfil' }, input, h('span', {}, h('strong', {}, nome), h('small', {}, descricao)));
-    }))),
-  };
-}
 
 export async function telaUsuarios(eu) {
   const usuarios = await db.listarUsuarios();
@@ -32,7 +22,8 @@ export async function telaUsuarios(eu) {
     h('div', { class: 'tabela' }, h('table', {},
       h('thead', {}, h('tr', {}, ['Nome', 'E-mail', 'Perfil', ''].map((t) => h('th', { scope: 'col' }, t)))),
       h('tbody', {}, usuarios.map((u) => h('tr', {},
-        h('td', {}, h('strong', {}, u.nm_usuario), u.id_usuario === eu.id_usuario && ' (você)'),
+        h('td', {}, h('span', { class: 'com-avatar' }, avatar(u.perfil_usuario),
+          h('span', {}, h('strong', {}, u.nm_usuario), u.id_usuario === eu.id_usuario && ' (você)'))),
         h('td', {}, u.email_usuario),
         h('td', {}, h('span', { class: `selo ${u.perfil_usuario === 'administrador' ? 'admin' : ''}` }, PERFIS[u.perfil_usuario].nome)),
         h('td', {}, h('a', { href: `#/usuario/${u.id_usuario}`, 'aria-label': `Editar ${u.nm_usuario}` }, 'Editar'))))))),

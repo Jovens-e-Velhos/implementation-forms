@@ -4,7 +4,9 @@ import { logo } from './logo.js';
 import { telaLogin } from './login.js';
 import { telaLista, telaCadastro } from './clientes.js';
 import { telaQuestionario } from './questionario.js';
+import { telaPerguntas, telaPergunta } from './formulario.js';
 import { telaUsuarios, telaUsuario, PERFIS } from './usuarios.js';
+import { avatar, iconeSair } from './avatares.js';
 
 const NOVA_CONTA = '#/nova-conta'; // link do e-mail de convite
 const raiz = document.getElementById('app');
@@ -23,6 +25,9 @@ const ROTAS = [
   { re: /^#\/novo$/, menu: 'novo', admin: true, criar: () => telaCadastro() },
   { re: /^#\/cliente\/(\d+)$/, menu: 'clientes', criar: (eu, id) => telaQuestionario(id, eu.admin) },
   { re: /^#\/cliente\/(\d+)\/editar$/, menu: 'clientes', admin: true, criar: (eu, id) => telaCadastro(id) },
+  { re: /^#\/cliente\/(\d+)\/perguntas$/, menu: 'clientes', admin: true, criar: (eu, id) => telaPerguntas(id) },
+  { re: /^#\/cliente\/(\d+)\/pergunta\/nova$/, menu: 'clientes', admin: true, criar: (eu, id) => telaPergunta(id) },
+  { re: /^#\/cliente\/(\d+)\/pergunta\/(\d+)$/, menu: 'clientes', admin: true, criar: (eu, id, chave) => telaPergunta(id, Number(chave)) },
   { re: /^#\/usuarios$/, menu: 'usuarios', admin: true, criar: (eu) => telaUsuarios(eu) },
   { re: /^#\/usuario\/novo$/, menu: 'usuarios', admin: true, criar: (eu) => telaUsuario(null, eu) },
   { re: /^#\/usuario\/([0-9a-f-]{36})$/, menu: 'usuarios', admin: true, criar: (eu, id) => telaUsuario(id, eu) },
@@ -68,9 +73,12 @@ function desenharCabecalho(eu, menuAtual) {
     h('nav', { 'aria-label': 'Menu principal' },
       item('clientes', '#/clientes', 'Clientes'),
       eu.admin ? item('novo', '#/novo', 'Cadastrar cliente') : '',
+
       eu.admin ? item('usuarios', '#/usuarios', 'Usuários') : ''),
-    h('span', { class: 'usuario', title: eu.email_usuario }, eu.nm_usuario, h('small', {}, PERFIS[eu.perfil_usuario].nome)),
-    h('button', { type: 'button', class: 'link', onclick: encerrar }, 'Sair'));
+    h('div', { class: 'conta' },
+      h('span', { class: 'usuario', title: eu.email_usuario }, avatar(eu.perfil_usuario),
+        h('span', {}, h('strong', {}, eu.nm_usuario), h('small', {}, PERFIS[eu.perfil_usuario].nome))),
+      h('button', { type: 'button', class: 'sair', onclick: encerrar }, iconeSair(), 'Sair')));
 }
 
 async function encerrar() {

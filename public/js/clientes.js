@@ -1,5 +1,5 @@
 import { h, campo, progresso, formatarData, somarSemanas } from './ui.js';
-import { PERGUNTAS, contar } from './perguntas.js';
+import { linhasDoCliente, montarFormulario, contar } from './perguntas.js';
 import * as db from './db.js';
 
 function situacao(cliente) {
@@ -12,7 +12,7 @@ const CLASSE = { 'Concluído': 'ok', 'Em preenchimento': 'andamento', 'Não inic
 const semAcento = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export async function telaLista(admin) {
-  const clientes = await db.listarClientes();
+  const [clientes, padrao] = await Promise.all([db.listarClientes(), db.listarModelo()]);
   const topo = h('div', { class: 'titulo-pagina' },
     h('h1', {}, 'Clientes'),
     admin && h('a', { class: 'botao', href: '#/novo' }, 'Cadastrar cliente'));
@@ -32,6 +32,7 @@ export async function telaLista(admin) {
 
   const linhas = clientes.map((c) => {
     const s = situacao(c);
+    const { perguntas } = montarFormulario(linhasDoCliente(padrao, c));
     return {
       s,
       texto: semAcento(`${c.nm_cliente} ${c.fl_cliente} ${c.resp_cliente}`),
@@ -42,7 +43,7 @@ export async function telaLista(admin) {
         h('td', { class: 'num' }, formatarData(c.dt_cliente)),
         h('td', { class: 'num' }, formatarData(c.dtfimmin_cliente)),
         h('td', { class: 'num' }, formatarData(c.dtfimmax_cliente)),
-        h('td', {}, progresso(contar(PERGUNTAS, c.questionario), PERGUNTAS.length)),
+        h('td', {}, progresso(contar(perguntas, c.questionario.respostas), perguntas.length)),
         h('td', {}, h('span', { class: `selo ${CLASSE[s]}` }, s)),
         admin && h('td', {}, h('a', { href: `#/cliente/${c.id_cliente}/editar`, 'aria-label': `Editar cadastro de ${c.nm_cliente}` }, 'Editar'))),
     };

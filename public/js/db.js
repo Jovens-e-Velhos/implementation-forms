@@ -9,6 +9,7 @@ const sb = configurado ? criar({ detectSessionInUrl: false }) : null;
 export class SessaoExpirada extends Error {}
 export class SemPermissao extends Error {}
 
+const FALTA_SQL = 'Falta atualizar o banco. Execute o arquivo supabase/perguntas.sql no Supabase.';
 const MENSAGENS = {
   invalid_credentials: 'E-mail ou senha incorretos.',
   email_not_confirmed: 'Este e-mail ainda não foi confirmado. Fale com o administrador.',
@@ -21,6 +22,8 @@ const MENSAGENS = {
   email_address_invalid: 'E-mail inválido. Confira se digitou certo.',
   validation_failed: 'Confira o nome e o e-mail.',
   convite_nao_enviado: 'Não foi possível enviar o convite. Confira o e-mail ou escolha definir a senha agora.',
+  PGRST200: FALTA_SQL,
+  PGRST205: FALTA_SQL,
   NOT_FOUND: 'A criação de usuários ainda não foi publicada no Supabase (função criar-usuario).',
   over_email_send_rate_limit: 'Muitos códigos pedidos em pouco tempo. Aguarde e tente de novo.',
   over_request_rate_limit: 'Muitas tentativas em pouco tempo. Aguarde e tente de novo.',
@@ -109,10 +112,10 @@ export const sair = () => sb.auth.signOut({ scope: 'local' });
 // --- Dados -----------------------------------------------------------------
 
 export const listarClientes = () =>
-  ok(sb.from('cliente').select('*, questionario(*)').order('dt_cliente', { ascending: false }).order('id_cliente', { ascending: false }));
+  ok(sb.from('cliente').select('*, questionario(*), pergunta(*)').order('dt_cliente', { ascending: false }).order('id_cliente', { ascending: false }));
 
 export const buscarCliente = (id) =>
-  ok(sb.from('cliente').select('*, questionario(*)').eq('id_cliente', id).maybeSingle());
+  ok(sb.from('cliente').select('*, questionario(*), pergunta(*)').eq('id_cliente', id).maybeSingle());
 
 export const cadastrarCliente = (dados) =>
   ok(sb.from('cliente').insert(dados).select('id_cliente').single());
@@ -130,7 +133,20 @@ async function atualizar(tabela, chave, id, dados) {
 }
 
 export const editarCliente = (id, dados) => atualizar('cliente', 'id_cliente', id, dados);
-export const salvarRespostas = (id, dados) => atualizar('questionario', 'id_cliente', id, dados);
+
+// Envia só as respostas alteradas; o banco junta com as que já existem.
+export const salvarRespostas = (id, respostas) => atualizar('questionario', 'id_cliente', id, { respostas });
+export const marcarConclusao = (id, dt_conclusao) => atualizar('questionario', 'id_cliente', id, { dt_conclusao });
+
+// O modelo padrão, igual para todos. As perguntas de cada cliente vêm com ele.
+export const listarModelo = () => ok(sb.from('pergunta').select('*').is('id_cliente', null).order('ordem'));
+export const criarPergunta = (dados) => ok(sb.from('pergunta').insert(dados));
+export const editarPergunta = (id, dados) => atualizar('pergunta', 'id_pergunta', id, dados);
+export const trocarOrdem = (cliente, a, b) => ok(sb.rpc('trocar_ordem', { cliente, a, b }));
+export async function voltarAoPadrao(id) {
+  const linhas = await ok(sb.from('pergunta').delete().eq('id_pergunta', id).select('id_pergunta'));
+  if (!linhas.length) throw (await ok(sb.rpc('sessao_valida'))) ? new SemPermissao() : new SessaoExpirada();
+}
 
 // A conta é criada pela função supabase/functions/criar-usuario, que confere no
 // banco se quem pede é administrador. Sem `senha`, ela envia o convite por e-mail.

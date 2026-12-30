@@ -40,6 +40,19 @@ export function campo(rotulo, input, dica) {
   return h('label', { class: 'campo' }, h('span', {}, rotulo), input, dica && h('small', {}, dica));
 }
 
+// Grupo de opções em que só uma pode ser marcada. `opcoes` associa cada valor a
+// { nome, descricao }.
+export function escolha(titulo, name, opcoes, marcada, onchange) {
+  const inputs = Object.keys(opcoes).map((value) => h('input', { type: 'radio', name, value, checked: value === marcada, onchange }));
+  return {
+    valor: () => inputs.find((i) => i.checked).value,
+    el: h('fieldset', {}, h('legend', {}, titulo), h('div', { class: 'perfis' }, inputs.map((input) => {
+      const { nome, descricao } = opcoes[input.value];
+      return h('label', { class: 'opcao perfil' }, input, h('span', {}, h('strong', {}, nome), h('small', {}, descricao)));
+    }))),
+  };
+}
+
 // Barra de progresso com texto, usada na lista e no questionário.
 export function progresso(feitas, total) {
   const barra = h('span', { class: 'barra' }, h('span'));

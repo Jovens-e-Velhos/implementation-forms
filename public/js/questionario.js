@@ -1,23 +1,27 @@
 import { h, avisar, progresso, formatarData, formatarMomento } from './ui.js';
-import { SECOES, PERGUNTAS, colObs, contar, respondida, dispensada } from './perguntas.js';
+import { carregarCliente, montarFormulario, contar, respondida, dispensada, valores } from './perguntas.js';
 import * as db from './db.js';
 
 const ATRASO_SALVAR = 800;
 
 export async function telaQuestionario(id, admin) {
-  const cliente = await db.buscarCliente(id);
-  if (!cliente) return h('p', { class: 'vazio' }, 'Cliente não encontrado.');
+  const dados = await carregarCliente(id);
+  if (!dados) return h('p', { class: 'vazio' }, 'Cliente não encontrado.');
+  const { cliente } = dados;
+  const { secoes, perguntas } = montarFormulario(dados.linhas);
+  const personalizar = h('a', { class: 'botao secundario', href: `#/cliente/${id}/perguntas` }, 'Personalizar perguntas');
+  if (!perguntas.length) return h('div', { class: 'vazio' }, h('p', {}, 'Todas as perguntas deste cliente estão ocultas.'), admin && personalizar);
 
-  const r = cliente.questionario;
-  const concluido = () => Boolean(r.dt_conclusao);
+  const { respostas: r, ...situacao } = cliente.questionario;
+  const concluido = () => Boolean(situacao.dt_conclusao);
   const somenteLeitura = () => !admin || concluido();
 
   // Retoma na primeira seção que ainda tem pergunta em aberto.
-  let secao = Math.max(0, SECOES.findIndex((s) => contar(s.perguntas, r) < s.perguntas.length));
+  let secao = Math.max(0, secoes.findIndex((s) => contar(s.perguntas, r) < s.perguntas.length));
   let cartoes = [];
 
   // --- Salvamento automático -------------------------------------------------
-  // Só as colunas alteradas são enviadas, para que duas pessoas possam
+  // Só as respostas alteradas são enviadas, para que duas pessoas possam
   // responder perguntas diferentes do mesmo cliente ao mesmo tempo.
   let pendentes = {};
   let timer;
@@ -68,34 +72,39 @@ export async function telaQuestionario(id, admin) {
     let entradas = [];
 
     if (p.tipo === 'texto') {
-      corpo.append(h('textarea', { rows: 3, value: r[p.col] ?? '', 'aria-labelledby': idTitulo, oninput: (e) => mudar(p.col, e.target.value) }));
+      corpo.append(h('textarea', { rows: 3, value: valores(p, r).join(''), 'aria-labelledby': idTitulo, oninput: (e) => mudar(p.col, e.target.value) }));
     } else {
       const multi = p.tipo === 'multi';
+      const marcadas = valores(p, r);
       const opcoes = p.nenhum ? [...p.opcoes, p.nenhum] : p.opcoes;
-      entradas = opcoes.map((o) => h('input', {
+      // Respostas dadas antes de as opções mudarem continuam visíveis.
+      const antigas = marcadas.filter((v) => !opcoes.includes(v));
+      entradas = [...opcoes, ...antigas].map((o) => h('input', {
         type: multi ? 'checkbox' : 'radio', name: nome, value: o,
-        checked: multi ? (r[p.col] ?? []).includes(o) : r[p.col] === o,
+        checked: marcadas.includes(o),
         onchange: (ev) => {
           if (!multi) return mudar(p.col, o);
-          // "Nenhum" e os órgãos se excluem.
+          // A opção "Nenhum" e as demais se excluem.
           if (ev.target.checked) entradas.forEach((e) => { if ((e.value === p.nenhum) !== (o === p.nenhum)) e.checked = false; });
           const marcadas = entradas.filter((e) => e.checked).map((e) => e.value);
           mudar(p.col, marcadas.length ? marcadas : null);
         },
       }));
-      corpo.append(h('div', { class: 'opcoes' }, entradas.map((e) => h('label', { class: 'opcao' }, e, h('span', {}, e.value)))));
+      corpo.append(h('div', { class: 'opcoes' }, entradas.map((e) => h('label', { class: 'opcao' }, e,
+        h('span', {}, e.value, antigas.includes(e.value) && h('small', {}, ' (opção antiga)'))))));
     }
 
     if (p.obs) {
-      const col = colObs(p);
+      const col = p.colObs;
       corpo.append(h('label', { class: 'campo obs' },
-        h('span', {}, p.obs === true ? 'Observação' : `Observação: ${p.obs}`),
+        h('span', {}, p.rotuloObs ? `Observação: ${p.rotuloObs}` : 'Observação'),
         h('textarea', { rows: 2, value: r[col] ?? '', oninput: (e) => mudar(col, e.target.value) })));
     }
 
     const el = h('article', { class: 'pergunta', id: `pergunta-${p.n}` },
       h('header', {}, h('span', { class: 'numero' }, String(p.n)),
-        h('h3', { id: idTitulo }, p.titulo, p.tipo === 'multi' && h('small', {}, 'Selecione um ou mais')), limpar),
+        h('h3', { id: idTitulo }, p.titulo, p.tipo === 'multi' && h('small', {}, 'Selecione um ou mais'),
+          p.extra && h('small', {}, 'Pergunta específica deste cliente')), limpar),
       dispensa, corpo);
 
     return {
@@ -117,7 +126,7 @@ export async function telaQuestionario(id, admin) {
   const conteudo = h('div', { class: 'perguntas' });
   const faixa = h('div', { class: 'faixa' });
 
-  const botoesIndice = SECOES.map((s, i) => {
+  const botoesIndice = secoes.map((s, i) => {
     const conta = h('span', { class: 'num' });
     const b = h('button', { type: 'button', onclick: () => irPara(i) }, h('span', {}, s.titulo), conta);
     return { b, conta, s };
@@ -126,23 +135,24 @@ export async function telaQuestionario(id, admin) {
 
   function sincronizar() {
     cartoes.forEach((c) => c.sincronizar());
-    total.replaceChildren(progresso(contar(PERGUNTAS, r), PERGUNTAS.length));
+    total.replaceChildren(progresso(contar(perguntas, r), perguntas.length));
     botoesIndice.forEach(({ b, conta, s }, i) => {
       const feitas = contar(s.perguntas, r);
       conta.textContent = `${feitas}/${s.perguntas.length}`;
       b.classList.toggle('completa', feitas === s.perguntas.length);
       if (i === secao) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
     });
+    personalizar.hidden = somenteLeitura();
     faixa.hidden = !concluido();
     if (concluido()) {
-      faixa.replaceChildren(h('span', {}, `Questionário concluído em ${formatarMomento(r.dt_conclusao)}.`),
+      faixa.replaceChildren(h('span', {}, `Questionário concluído em ${formatarMomento(situacao.dt_conclusao)}.`),
         admin ? h('button', { type: 'button', class: 'botao secundario', onclick: reabrir }, 'Reabrir para edição') : '');
     }
   }
 
   function mostrarSecao() {
-    const s = SECOES[secao];
-    const ultima = secao === SECOES.length - 1;
+    const s = secoes[secao];
+    const ultima = secao === secoes.length - 1;
     cartoes = s.perguntas.map(cartao);
     conteudo.replaceChildren(
       h('h2', { tabIndex: -1 }, s.titulo),
@@ -164,10 +174,10 @@ export async function telaQuestionario(id, admin) {
   }
 
   async function concluir() {
-    const faltam = PERGUNTAS.filter((p) => !respondida(p, r));
+    const faltam = perguntas.filter((p) => !respondida(p, r));
     if (faltam.length) {
       avisar(`Falta responder: ${faltam.map((p) => p.n).join(', ')}.`, true);
-      const i = SECOES.findIndex((s) => s.perguntas.includes(faltam[0]));
+      const i = secoes.findIndex((s) => s.perguntas.includes(faltam[0]));
       if (i !== secao) irPara(i);
       document.getElementById(`pergunta-${faltam[0].n}`).scrollIntoView({ block: 'center' });
       return;
@@ -179,8 +189,8 @@ export async function telaQuestionario(id, admin) {
 
   async function marcarConclusao(valor, texto) {
     try {
-      await db.salvarRespostas(id, { dt_conclusao: valor });
-      r.dt_conclusao = valor;
+      await db.marcarConclusao(id, valor);
+      situacao.dt_conclusao = valor;
       mostrarStatus('');
       mostrarSecao();
       window.scrollTo(0, 0);
@@ -190,8 +200,8 @@ export async function telaQuestionario(id, admin) {
     }
   }
 
-  if (r.dt_atualizacao) {
-    mostrarStatus(`Última alteração em ${formatarMomento(r.dt_atualizacao)}${r.atualizado_por ? ` por ${r.atualizado_por}` : ''}`);
+  if (situacao.dt_atualizacao) {
+    mostrarStatus(`Última alteração em ${formatarMomento(situacao.dt_atualizacao)}${situacao.atualizado_por ? ` por ${situacao.atualizado_por}` : ''}`);
   }
   mostrarSecao();
 
@@ -200,7 +210,7 @@ export async function telaQuestionario(id, admin) {
       h('div', {},
         h('h1', {}, cliente.nm_cliente),
         h('p', { class: 'suave' }, `${cliente.fl_cliente} · ${cliente.resp_cliente} · Início ${formatarData(cliente.dt_cliente)} · Fim previsto entre ${formatarData(cliente.dtfimmin_cliente)} e ${formatarData(cliente.dtfimmax_cliente)}`)),
-      h('div', { class: 'cabecalho-lado' }, total, status)),
+      h('div', { class: 'cabecalho-lado' }, total, status, personalizar)),
     faixa,
     h('div', { class: 'questionario' }, indice, conteudo));
 
